@@ -9,8 +9,8 @@ export type DetailSection =
     | 'desktop-settings'
     | 'phone-config'
     | 'unsigned-config'
-    | 'script-editor'
     | 'startup-config'
+    | 'script-editor'
     | 'release-history'
     | 'faq'
     | 'capability-demo'
@@ -20,8 +20,8 @@ export type MoreMenuAction =
     | 'desktop-settings'
     | 'phone-config'
     | 'unsigned-config'
-    | 'script-editor'
     | 'startup-config'
+    | 'script-editor'
     | 'release-history'
     | 'delete-project'
     | 'faq'
@@ -33,8 +33,8 @@ export type MoreMenuLabels = {
     desktopSettings: string
     phoneConfig: string
     unsignedConfig: string
-    scriptEditor: string
     startupConfig: string
+    scriptEditor: string
     releaseHistory: string
     deleteProject: string
     faq: string
@@ -148,8 +148,8 @@ function MoreConfigDropdown({
             { action: 'desktop-settings', label: labels.desktopSettings },
             { action: 'phone-config', label: labels.phoneConfig },
             { action: 'unsigned-config', label: labels.unsignedConfig },
-            { action: 'script-editor', label: labels.scriptEditor },
             { action: 'startup-config', label: labels.startupConfig },
+            { action: 'script-editor', label: labels.scriptEditor },
             { action: 'release-history', label: labels.releaseHistory },
             {
                 action: 'delete-project',
