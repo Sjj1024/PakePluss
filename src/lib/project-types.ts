@@ -96,6 +96,10 @@ export type AppProject = {
     sourceType: string
     htmlDir: string
     htmlEntry: string
+    /** Local path / data URL / CDN URL; empty means skip splash. */
+    splashImage: string
+    splashDurationMs: number
+    splashClickUrl: string
     createdAt: number
     updatedAt: number
 }

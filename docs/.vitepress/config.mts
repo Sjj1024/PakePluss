@@ -72,7 +72,7 @@ export default defineConfig({
                     '/guide/': sharedSidebar.zh,
                 },
                 footer: {
-                    message: '把网站变成多端应用入口',
+                    message: '网站秒变多端应用',
                     copyright: 'Copyright © 2026 PacBao',
                 },
                 outline: {

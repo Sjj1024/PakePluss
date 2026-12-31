@@ -61,7 +61,12 @@ import { HOME_STRINGS } from '@/locales/home'
 import { selectLocale, useLocaleStore } from '@/stores/locale-store'
 import { resolveAppDetailId } from '@/lib/app-detail-route'
 import { createBuildTask, BuildTaskApiError } from '@/lib/build-task-api'
-import { FileApiError, pickPackIconSource, resolveIconPair } from '@/lib/file-api'
+import {
+    FileApiError,
+    pickPackIconSource,
+    resolveIconPair,
+    resolveIconUrl,
+} from '@/lib/file-api'
 import { migrateProjectIconsToDisk } from '@/lib/migrate-project-icons'
 import {
     listenPackProgress,
@@ -87,7 +92,10 @@ import {
 import { pickLocalDirectory } from '@/lib/pick-directory'
 import { useTauriDesktop } from '@/hooks/use-tauri-desktop'
 import {
+    DEFAULT_SPLASH_DURATION_MS,
     normalizeAppConfig,
+    normalizeSplashDurationMs,
+    splashCacheAppId,
     type AppConfig,
 } from '@/lib/app-config'
 import type { AppProject } from '@/lib/project-types'
@@ -205,6 +213,9 @@ type FormSnapshotInput = {
     iconTransform: IconTransform
     safeArea: PhoneSafeAreaKey
     orientation: PhoneOrientationKey
+    splashImage: string
+    splashDurationMs: number
+    splashClickUrl: string
 }
 
 function resolveWindowMode(raw: string): WindowMode {
@@ -236,6 +247,9 @@ function buildFormSnapshot(input: FormSnapshotInput): string {
         iconTransform: input.iconTransform,
         safeArea: input.safeArea,
         orientation: input.orientation,
+        splashImage: input.splashImage,
+        splashDurationMs: input.splashDurationMs,
+        splashClickUrl: input.splashClickUrl.trim(),
     })
 }
 
@@ -268,6 +282,9 @@ function buildLocalPackProject(input: {
     createdAt: number
     safeArea: string
     orientation: string
+    splashImage: string
+    splashDurationMs: number
+    splashClickUrl: string
 }): AppProject {
     const now = Date.now()
     const htmlDir = input.htmlDir.trim()
@@ -299,6 +316,9 @@ function buildLocalPackProject(input: {
         sourceType: htmlDir ? 'html' : 'url',
         htmlDir,
         htmlEntry: htmlDir ? input.htmlEntry.trim() : '',
+        splashImage: input.splashImage.trim(),
+        splashDurationMs: normalizeSplashDurationMs(input.splashDurationMs),
+        splashClickUrl: input.splashClickUrl.trim(),
         createdAt: input.createdAt,
         updatedAt: now,
     }
@@ -730,9 +750,15 @@ export function AppDetailPageClient() {
     const [disableContextMenu, setDisableContextMenu] = useState(false)
     const [safeArea, setSafeArea] = useState<PhoneSafeAreaKey>('all')
     const [orientation, setOrientation] = useState<PhoneOrientationKey>('all')
+    const [splashImage, setSplashImage] = useState('')
+    const [splashDurationMs, setSplashDurationMs] = useState(
+        DEFAULT_SPLASH_DURATION_MS,
+    )
+    const [splashClickUrl, setSplashClickUrl] = useState('')
     const [icon, setIcon] = useState('')
     const [iconSource, setIconSource] = useState('')
     const iconDisplaySrc = useIconSrc(icon, id)
+    const splashDisplaySrc = useIconSrc(splashImage, splashCacheAppId(id))
     const [iconRadius, setIconRadius] = useState(
         DEFAULT_ICON_BORDER_RADIUS
     )
@@ -789,6 +815,9 @@ export function AppDetailPageClient() {
         iconTransform,
         safeArea,
         orientation,
+        splashImage,
+        splashDurationMs,
+        splashClickUrl,
         project,
         authUserId: authUser?.id as number | string | undefined,
     })
@@ -816,6 +845,9 @@ export function AppDetailPageClient() {
         iconTransform,
         safeArea,
         orientation,
+        splashImage,
+        splashDurationMs,
+        splashClickUrl,
         project,
         authUserId: authUser?.id,
     }
@@ -893,6 +925,11 @@ export function AppDetailPageClient() {
         const nextOrientation = normalizePhoneOrientation(
             project.mobile.orientation,
         )
+        const nextSplashImage = project.launch.splashImage
+        const nextSplashDurationMs = normalizeSplashDurationMs(
+            project.launch.splashDurationMs,
+        )
+        const nextSplashClickUrl = project.launch.splashClickUrl
 
         setShowName(project.showName)
         setIsAppPublic(false)
@@ -915,6 +952,9 @@ export function AppDetailPageClient() {
         setDisableContextMenu(nextDisableContextMenu)
         setSafeArea(nextSafeArea)
         setOrientation(nextOrientation)
+        setSplashImage(nextSplashImage)
+        setSplashDurationMs(nextSplashDurationMs)
+        setSplashClickUrl(nextSplashClickUrl)
         setWindowMode(nextWindowMode)
         setWindowWidth(win.width)
         setWindowHeight(win.height)
@@ -946,6 +986,9 @@ export function AppDetailPageClient() {
             iconTransform: desktop.iconTransform,
             safeArea: nextSafeArea,
             orientation: nextOrientation,
+            splashImage: nextSplashImage,
+            splashDurationMs: nextSplashDurationMs,
+            splashClickUrl: nextSplashClickUrl,
         })
 
         const timer = window.setTimeout(() => {
@@ -1348,6 +1391,9 @@ export function AppDetailPageClient() {
                     return
                 }
 
+                const packedSplashImage = splashImage.trim()
+                    ? await resolveIconUrl(splashImage, project.id, 'splash')
+                    : ''
                 const packProject = buildLocalPackProject({
                     id: project.id,
                     name: trimmedName,
@@ -1364,6 +1410,9 @@ export function AppDetailPageClient() {
                     createdAt: project.createdAt,
                     safeArea,
                     orientation,
+                    splashImage: packedSplashImage,
+                    splashDurationMs,
+                    splashClickUrl,
                 })
 
                 const packStore = usePackStore.getState()
@@ -1399,6 +1448,7 @@ export function AppDetailPageClient() {
                         version: trimmedVersion,
                     })
 
+                    setSplashImage(packedSplashImage)
                     updateProject(
                         id,
                         asAppConfigPatch({
@@ -1428,6 +1478,13 @@ export function AppDetailPageClient() {
                             mobile: {
                                 safeArea,
                                 orientation,
+                            },
+                            launch: {
+                                splashImage: packedSplashImage,
+                                splashDurationMs: normalizeSplashDurationMs(
+                                    splashDurationMs,
+                                ),
+                                splashClickUrl: splashClickUrl.trim(),
                             },
                         })
                     )
@@ -1474,6 +1531,11 @@ export function AppDetailPageClient() {
                 project.name || project.showName || trimmedName
             const { icon: iconUrl, iconSource: nextIconSource } =
                 await resolveIconPair(icon, iconSource, project.id)
+            const nextSplashImage = splashImage.trim()
+                ? await resolveIconUrl(splashImage, project.id, 'splash')
+                : ''
+            const nextSplashDurationMs = normalizeSplashDurationMs(splashDurationMs)
+            const nextSplashClickUrl = splashClickUrl.trim()
             const formConfig = normalizeAppConfig({
                 ...project,
                 name: configInternalName,
@@ -1505,6 +1567,12 @@ export function AppDetailPageClient() {
                     ...project.mobile,
                     safeArea,
                     orientation,
+                },
+                launch: {
+                    ...project.launch,
+                    splashImage: nextSplashImage,
+                    splashDurationMs: nextSplashDurationMs,
+                    splashClickUrl: nextSplashClickUrl,
                 },
             })
 
@@ -1565,6 +1633,11 @@ export function AppDetailPageClient() {
                             safeArea,
                             orientation,
                         },
+                        launch: {
+                            splashImage: nextSplashImage,
+                            splashDurationMs: nextSplashDurationMs,
+                            splashClickUrl: nextSplashClickUrl,
+                        },
                     })
                 )
             } else {
@@ -1614,6 +1687,11 @@ export function AppDetailPageClient() {
                             safeArea,
                             orientation,
                         },
+                        launch: {
+                            splashImage: nextSplashImage,
+                            splashDurationMs: nextSplashDurationMs,
+                            splashClickUrl: nextSplashClickUrl,
+                        },
                     })
                 )
             }
@@ -1621,6 +1699,9 @@ export function AppDetailPageClient() {
                 setIcon(iconUrl)
                 setIconSource(nextIconSource)
             }
+            setSplashImage(nextSplashImage)
+            setSplashDurationMs(nextSplashDurationMs)
+            setSplashClickUrl(nextSplashClickUrl)
             setPublishDialogOpen(false)
         } catch (err) {
             setPublishError(
@@ -1682,6 +1763,13 @@ export function AppDetailPageClient() {
         try {
             const { icon: iconUrl, iconSource: nextIconSource } =
                 await resolveIconPair(form.icon, form.iconSource, id)
+            const nextSplashImage = form.splashImage.trim()
+                ? await resolveIconUrl(form.splashImage, id, 'splash')
+                : ''
+            const nextSplashDurationMs = normalizeSplashDurationMs(
+                form.splashDurationMs,
+            )
+            const nextSplashClickUrl = form.splashClickUrl.trim()
             const trimmedAppId = form.appId.trim()
             const nextVersion = form.version.trim() || '1.0.0'
             const trimmedDescription = form.description.trim()
@@ -1724,13 +1812,20 @@ export function AppDetailPageClient() {
                             safeArea: form.safeArea,
                             orientation: form.orientation,
                         },
+                        launch: {
+                            splashImage: nextSplashImage,
+                            splashDurationMs: nextSplashDurationMs,
+                            splashClickUrl: nextSplashClickUrl,
+                        },
                     }),
                 },
                 { silent: true },
             )
             // Prefer cloud `/files/...` URL written by updateProjectApi when logged in.
-            const savedIcon =
-                useProjectStore.getState().getProjectById(id)?.icon || iconUrl
+            const savedProject = useProjectStore.getState().getProjectById(id)
+            const savedIcon = savedProject?.icon || iconUrl
+            const savedSplashImage =
+                savedProject?.launch.splashImage || nextSplashImage
             const savedSnapshotInput: FormSnapshotInput = {
                 showName: trimmedName,
                 url: trimmedUrl,
@@ -1755,15 +1850,24 @@ export function AppDetailPageClient() {
                 iconTransform: form.iconTransform,
                 safeArea: form.safeArea,
                 orientation: form.orientation,
+                splashImage: savedSplashImage,
+                splashDurationMs: nextSplashDurationMs,
+                splashClickUrl: nextSplashClickUrl,
             }
             // Keep ref in sync before paint so coalesced/follow-up saves see CDN icon.
             formValuesRef.current = {
                 ...formValuesRef.current,
                 icon: savedIcon,
                 iconSource: nextIconSource,
+                splashImage: savedSplashImage,
+                splashDurationMs: nextSplashDurationMs,
+                splashClickUrl: nextSplashClickUrl,
             }
             setIcon(savedIcon)
             setIconSource(nextIconSource)
+            setSplashImage(savedSplashImage)
+            setSplashDurationMs(nextSplashDurationMs)
+            setSplashClickUrl(nextSplashClickUrl)
             lastSavedSnapshotRef.current = buildFormSnapshot(savedSnapshotInput)
             return true
         } catch (err) {
@@ -1839,6 +1943,9 @@ export function AppDetailPageClient() {
             iconTransform,
             safeArea,
             orientation,
+            splashImage,
+            splashDurationMs,
+            splashClickUrl,
         })
         if (snapshot === lastSavedSnapshotRef.current) return
 
@@ -1873,6 +1980,9 @@ export function AppDetailPageClient() {
         iconTransform,
         safeArea,
         orientation,
+        splashImage,
+        splashDurationMs,
+        splashClickUrl,
         detailStatus,
     ])
 
@@ -2765,7 +2875,14 @@ export function AppDetailPageClient() {
                 ) : activeSection === 'startup-config' ? (
                     <StartupConfigSection
                         labels={startupConfigLabels(t)}
-                        disabled
+                        splashImage={splashImage}
+                        splashDisplaySrc={splashDisplaySrc}
+                        splashDurationMs={splashDurationMs}
+                        splashClickUrl={splashClickUrl}
+                        onSplashImageChange={setSplashImage}
+                        onSplashDurationMsChange={setSplashDurationMs}
+                        onSplashClickUrlChange={setSplashClickUrl}
+                        authDisabled
                         disabledTitle={t.featureComingSoon}
                     />
                 ) : (

@@ -462,9 +462,29 @@ export function normalizeAppConfig(
         webclip: createDefaultWebclipConfig(src.webclip ?? {}),
         window,
         desktop: createDefaultDesktopConfig(desktopIn),
-        launch: createDefaultLaunchConfig(src.launch ?? {}),
+        launch: createDefaultLaunchConfig({
+            ...(src.launch ?? {}),
+            splashDurationMs: normalizeSplashDurationMs(
+                src.launch?.splashDurationMs ?? d.launch.splashDurationMs,
+            ),
+        }),
         downloadUrl: createDefaultDownloadUrlConfig(src.downloadUrl ?? {}),
     }
+}
+
+/** Matches Android packager / shell default splash duration. */
+export const DEFAULT_SPLASH_DURATION_MS = 800
+
+/** Negative / non-numeric duration falls back to 800ms; 0 is allowed. */
+export function normalizeSplashDurationMs(raw: unknown): number {
+    const n = Number(raw)
+    if (!Number.isFinite(n) || n < 0) return DEFAULT_SPLASH_DURATION_MS
+    return Math.floor(n)
+}
+
+/** Cache / disk suffix so splash files never overwrite the app icon. */
+export function splashCacheAppId(appId: string): string {
+    return `${appId.trim()}_splash`
 }
 
 /** Prepend https:// when the user omits a scheme (empty stays empty). */

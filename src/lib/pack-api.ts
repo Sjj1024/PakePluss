@@ -1,6 +1,7 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { APP_ICON_PLACEHOLDER_SRC } from '@/lib/app-icon-render'
+import { splashCacheAppId } from '@/lib/app-config'
 import {
     fetchUserFileBlob,
     isApiFilesUrl,
@@ -178,6 +179,17 @@ async function resolveProjectPackIcon(
     return (await resolvePackIconPath(icon, project.id)) ?? null
 }
 
+/** Resolve splash to a filesystem path; empty means the packed APK skips splash. */
+async function resolveProjectPackSplash(
+    project: AppProject,
+): Promise<string> {
+    const splash = (project.splashImage ?? '').trim()
+    if (!splash) return ''
+    return (
+        (await resolvePackIconPath(splash, splashCacheAppId(project.id))) ?? ''
+    )
+}
+
 export async function packAndroid(
     project: AppProject
 ): Promise<PackAndroidResult> {
@@ -189,8 +201,9 @@ export async function packAndroid(
 
     try {
         const iconPath = await resolveProjectPackIcon(project)
+        const splashImage = await resolveProjectPackSplash(project)
         return await invoke<PackAndroidResult>('pack_android', {
-            project: { ...project, iconPath },
+            project: { ...project, iconPath, splashImage },
         })
     } catch (err) {
         if (err instanceof PackApiError) throw err

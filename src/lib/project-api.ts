@@ -108,7 +108,10 @@ async function withCloudIcon(
     project: Project,
     previousCloudIcon?: string,
 ): Promise<Project> {
-    if (!getAuthToken() || !project.icon || !project.id) {
+    if (!getAuthToken() || !project.id) {
+        return project
+    }
+    if (!project.icon && !project.launch.splashImage.trim()) {
         return project
     }
     try {
@@ -117,8 +120,20 @@ async function withCloudIcon(
             project.id,
             previousCloudIcon,
         )
-        if (icon === project.icon) return project
-        const next = { ...project, icon, syncDirty: undefined }
+        const splashSrc = project.launch.splashImage.trim()
+        const splashImage = splashSrc
+            ? await ensureCloudIconUrl(
+                  splashSrc,
+                  project.id ? `${project.id}_splash` : undefined,
+              )
+            : splashSrc
+        if (icon === project.icon && splashImage === splashSrc) return project
+        const next = {
+            ...project,
+            icon,
+            launch: { ...project.launch, splashImage },
+            syncDirty: undefined,
+        }
         useProjectStore.getState().upsertProject(next)
         return next
     } catch {

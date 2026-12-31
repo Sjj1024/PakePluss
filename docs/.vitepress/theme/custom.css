@@ -418,7 +418,7 @@
         transform 0.15s ease;
 }
 
-a.dl-row:hover {
+.dl-row:hover {
     border-color: var(--vp-c-brand-1);
     transform: translateY(-1px);
 }
@@ -464,9 +464,21 @@ a.dl-row:hover {
     font-size: 13px;
 }
 
+.dl-row-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+}
+
 .dl-row-cta {
     color: var(--vp-c-brand-1);
     font-weight: 650;
+    text-decoration: none !important;
+}
+
+.dl-row-cta:hover {
+    color: var(--vp-c-brand-2);
 }
 
 .dl-row-cta.is-muted {
@@ -496,6 +508,12 @@ a.dl-row:hover {
     .dl-row-meta {
         width: 100%;
         justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 10px 14px;
+    }
+
+    .dl-row-actions {
+        margin-left: auto;
     }
 
     .dl-tabs {

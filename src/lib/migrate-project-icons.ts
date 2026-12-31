@@ -1,5 +1,5 @@
 import { isTauri } from '@tauri-apps/api/core'
-import { isDataUrl, resolveIconPair } from '@/lib/file-api'
+import { isDataUrl, resolveIconPair, resolveIconUrl } from '@/lib/file-api'
 import { useProjectStore, type Project } from '@/stores/project-store'
 
 /**
@@ -40,11 +40,22 @@ export async function migrateProjectIconsToDisk(): Promise<void> {
                 source,
                 project.id,
             )
+            const splashImage = isDataUrl(project.launch.splashImage)
+                ? await resolveIconUrl(
+                      project.launch.splashImage,
+                      project.id,
+                      'splash',
+                  )
+                : project.launch.splashImage
             changed = true
             next.push({
                 ...project,
                 icon,
                 iconSource,
+                launch: {
+                    ...project.launch,
+                    splashImage,
+                },
             })
         } catch (err) {
             console.error('migrate project icon failed', project.id, err)

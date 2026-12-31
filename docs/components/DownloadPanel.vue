@@ -626,14 +626,11 @@ onMounted(async () => {
                                 v-for="asset in group.assets"
                                 :key="asset.id"
                             >
-                                <a
+                                <div
                                     class="dl-row"
                                     :class="{
                                         recommended: isRecommended(asset),
                                     }"
-                                    :href="asset.url"
-                                    target="_blank"
-                                    rel="noreferrer"
                                 >
                                     <div class="dl-row-main">
                                         <strong>{{
@@ -647,11 +644,31 @@ onMounted(async () => {
                                         <span v-if="asset.size">{{
                                             formatSize(asset.size)
                                         }}</span>
-                                        <span class="dl-row-cta">{{
-                                            ui.directDownload
-                                        }}</span>
+                                        <div class="dl-row-actions">
+                                            <a
+                                                class="dl-row-cta"
+                                                :href="asset.url"
+                                                target="_blank"
+                                                rel="noreferrer"
+                                            >
+                                                {{ ui.directDownload }}
+                                            </a>
+                                            <a
+                                                v-if="isZh"
+                                                class="dl-row-cta"
+                                                :href="
+                                                    proxyDownloadUrl(
+                                                        asset.url,
+                                                    )
+                                                "
+                                                target="_blank"
+                                                rel="noreferrer"
+                                            >
+                                                {{ COPY.zh.proxyDownload }}
+                                            </a>
+                                        </div>
                                     </div>
-                                </a>
+                                </div>
                             </li>
                         </ul>
                     </div>
