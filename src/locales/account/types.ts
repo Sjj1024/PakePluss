@@ -23,19 +23,36 @@ export type AccountStrings = {
 
     profileLoading: string
     logout: string
+    logoutConfirmTitle: string
+    logoutConfirmMessage: string
+    cancel: string
+    confirm: string
     labelNickname: string
+    nicknameEditHint: string
+    nicknameSaving: string
+    nicknameSaveSuccess: string
+    nicknameEmpty: string
+    nicknameSaveFailed: string
     labelEmail: string
+    emailCopyHint: string
+    emailCopied: string
+    emailCopyFailed: string
     labelRole: string
     labelStatus: string
     labelPoints: string
     labelCreatedAt: string
+    labelGoogleBind: string
+    labelGithubBind: string
+    bindStatusBound: string
+    bindStatusUnbound: string
+    bindActionBind: string
+    bindActionUnbind: string
 
     environmentDescDesktop: string
     environmentDescWeb: string
     labelRuntime: string
     runtimeDesktop: string
     runtimeWeb: string
-    labelApiUrl: string
     labelAppVersion: string
     labelRust: string
     labelNode: string
@@ -43,7 +60,6 @@ export type AccountStrings = {
     labelJava: string
     labelPython: string
     labelCpp: string
-    labelWeb: string
     labelWebStore: string
 
     phoneApiPlaceholderDesc: string
@@ -51,11 +67,13 @@ export type AccountStrings = {
     phoneApiPlaceholderBody: string
     tauriApiPlaceholderBody: string
 
-    aboutDescription: string
     aboutBody: string
-    aboutDesktopBadge: string
-    aboutOpenSourcePrefix: string
-    aboutOpenSourceSuffix: string
+    aboutLinkWebsite: string
+    aboutLinkTutorial: string
+    aboutLinkOpenSource: string
+    aboutFollowUs: string
+    aboutSponsorTitle: string
+    aboutSponsorBody: string
 
     authLoginTitle: string
     authRegisterTitle: string
@@ -71,6 +89,8 @@ export type AccountStrings = {
     passwordLabel: string
     emailPlaceholder: string
     passwordPlaceholder: string
+    showPassword: string
+    hidePassword: string
     forgotPassword: string
     loginSubmit: string
     loginSubmitting: string
@@ -90,4 +110,5 @@ export type AccountStrings = {
     errLoginFailed: string
     errRegisterFailed: string
     errEmailRegistered: string
+    authFeatureDisabled: string
 }

@@ -8,6 +8,7 @@ import {
     type KeyboardEvent as ReactKeyboardEvent,
 } from 'react'
 import {
+    formCheckboxClass,
     formErrorClass,
     formInputClass,
     formLabelClass,
@@ -19,13 +20,11 @@ import {
     dialogPanelTallMaxHeightClass,
 } from '@/components/dialog-styles'
 import {
-    DEFAULT_MOBILE_PUBLISH_DIALOG_PLATFORMS,
     DEFAULT_PUBLISH_DIALOG_PLATFORMS,
-    DEFAULT_LOCAL_PUBLISH_DIALOG_PLATFORMS,
     PUBLISH_METHOD_LOCAL,
     toLocalPublishPlatform,
     type PublishFormValues,
-} from '@/lib/ppconfig'
+} from '@/lib/publish'
 import { useTauriDesktop } from '@/hooks/use-tauri-desktop'
 
 export type { PublishFormValues }
@@ -61,7 +60,7 @@ export type PublishDialogLabels = {
     platformGroups: PublishPlatformGroup[]
     /** 移动端：扁平发布平台选项（无分组、无发布方式）。 */
     platformOptions?: PublishSelectOption[]
-    /** 本地打包：单选平台（安卓 / 苹果 / WebClip / Windows / macOS）。 */
+    /** 本地打包：单选平台（安卓/apk / 苹果/ipa / ios免签 / Windows / macOS）。 */
     localPlatformOptions?: PublishSelectOption[]
 }
 
@@ -93,15 +92,10 @@ const publishDropdownChevronClass =
 const publishDropdownOptionBaseClass =
     'flex w-full cursor-pointer items-center gap-2 px-3 py-2.5 text-left text-sm transition-colors'
 
-const DEFAULT_DESCRIPTION = '打包仅限个人使用，请勿传播或商业用途，否则后果自负'
-
 const platformTagClass =
     'inline-flex max-w-full items-center gap-1 rounded-md bg-blue-50 px-2 py-0.5 text-sm text-blue-800 dark:bg-blue-950/60 dark:text-blue-200'
 
 const MAX_VISIBLE_PLATFORM_TAGS = 3
-
-const checkboxClass =
-    'h-4 w-4 shrink-0 rounded border-zinc-300 text-blue-600 focus:ring-blue-500/30 dark:border-zinc-600'
 
 function flattenPlatformOptions(groups: PublishPlatformGroup[]) {
     return groups.flatMap((group) => group.children)
@@ -134,7 +128,7 @@ function GroupCheckbox({
         <input
             ref={inputRef}
             type="checkbox"
-            className={checkboxClass}
+            className={formCheckboxClass}
             checked={checked}
             disabled={disabled}
             onChange={onChange}
@@ -361,6 +355,8 @@ function PlatformGroupMultiSelect({
     }, [open])
 
     function togglePlatform(platformValue: string) {
+        const option = flatOptions.find((item) => item.value === platformValue)
+        if (option?.disabled) return
         onChange(
             value.includes(platformValue)
                 ? value.filter((id) => id !== platformValue)
@@ -369,7 +365,9 @@ function PlatformGroupMultiSelect({
     }
 
     function toggleGroup(group: PublishPlatformGroup) {
-        const childValues = group.children.map((item) => item.value)
+        const enabledChildren = group.children.filter((item) => !item.disabled)
+        const childValues = enabledChildren.map((item) => item.value)
+        if (childValues.length === 0) return
         const allSelected = childValues.every((id) => value.includes(id))
         if (allSelected) {
             onChange(value.filter((id) => !childValues.includes(id)))
@@ -456,7 +454,10 @@ function PlatformGroupMultiSelect({
                     className={publishDropdownPanelClass}
                 >
                     {groups.map((group) => {
-                        const childValues = group.children.map(
+                        const enabledChildren = group.children.filter(
+                            (item) => !item.disabled,
+                        )
+                        const childValues = enabledChildren.map(
                             (item) => item.value,
                         )
                         const selectedCount = childValues.filter((id) =>
@@ -468,6 +469,8 @@ function PlatformGroupMultiSelect({
                         const groupIndeterminate =
                             selectedCount > 0 && !groupChecked
                         const isExpanded = expanded[group.id] !== false
+                        const groupDisabled =
+                            disabled || enabledChildren.length === 0
 
                         return (
                             <li key={group.id} role="presentation">
@@ -484,7 +487,7 @@ function PlatformGroupMultiSelect({
                                     <GroupCheckbox
                                         checked={groupChecked}
                                         indeterminate={groupIndeterminate}
-                                        disabled={disabled}
+                                        disabled={groupDisabled}
                                         onChange={() => toggleGroup(group)}
                                     />
                                     <button
@@ -507,26 +510,36 @@ function PlatformGroupMultiSelect({
                                             const checked = value.includes(
                                                 item.value,
                                             )
+                                            const optionDisabled =
+                                                disabled || Boolean(item.disabled)
                                             return (
                                                 <li
                                                     key={item.value}
                                                     role="option"
                                                     aria-selected={checked}
+                                                    aria-disabled={
+                                                        optionDisabled ||
+                                                        undefined
+                                                    }
                                                 >
                                                     <label
-                                                        className={`flex cursor-pointer items-center gap-2 py-2.5 pl-11 pr-3 text-sm transition-colors ${
-                                                            checked
-                                                                ? 'bg-blue-50/80 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300'
-                                                                : 'text-zinc-600 hover:bg-zinc-50 dark:text-zinc-400 dark:hover:bg-zinc-800/60'
+                                                        className={`flex items-center gap-2 py-2.5 pl-11 pr-3 text-sm transition-colors ${
+                                                            optionDisabled
+                                                                ? 'cursor-not-allowed text-zinc-400 opacity-60 dark:text-zinc-500'
+                                                                : checked
+                                                                  ? 'cursor-pointer bg-blue-50/80 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300'
+                                                                  : 'cursor-pointer text-zinc-600 hover:bg-zinc-50 dark:text-zinc-400 dark:hover:bg-zinc-800/60'
                                                         }`}
                                                     >
                                                         <input
                                                             type="checkbox"
                                                             className={
-                                                                checkboxClass
+                                                                formCheckboxClass
                                                             }
                                                             checked={checked}
-                                                            disabled={disabled}
+                                                            disabled={
+                                                                optionDisabled
+                                                            }
                                                             onChange={() =>
                                                                 togglePlatform(
                                                                     item.value,
@@ -536,7 +549,8 @@ function PlatformGroupMultiSelect({
                                                         <span className="min-w-0 flex-1">
                                                             {item.label}
                                                         </span>
-                                                        {checked ? (
+                                                        {checked &&
+                                                        !optionDisabled ? (
                                                             <IconCheck />
                                                         ) : (
                                                             <span
@@ -580,6 +594,19 @@ function resolveEnabledMethod(
     )
 }
 
+function resolveEnabledPlatform(
+    options: PublishSelectOption[],
+    preferred?: string,
+): string {
+    const preferredOption = preferred
+        ? options.find((item) => item.value === preferred)
+        : undefined
+    if (preferredOption && !preferredOption.disabled) {
+        return preferredOption.value
+    }
+    return options.find((item) => !item.disabled)?.value ?? ''
+}
+
 function buildInitialValues(
     labels: PublishDialogLabels,
     initial?: Partial<PublishFormValues>,
@@ -587,32 +614,57 @@ function buildInitialValues(
 ): PublishFormValues {
     const method = resolveEnabledMethod(labels, initial?.method)
     const isLocal = mode !== 'mobile' && method === PUBLISH_METHOD_LOCAL
-    const defaultPlatforms =
+    const platformOptions =
         mode === 'mobile'
-            ? [...DEFAULT_MOBILE_PUBLISH_DIALOG_PLATFORMS]
+            ? (labels.platformOptions ?? [])
             : isLocal
-              ? [...DEFAULT_LOCAL_PUBLISH_DIALOG_PLATFORMS]
-              : [...DEFAULT_PUBLISH_DIALOG_PLATFORMS]
+              ? (labels.localPlatformOptions ?? [])
+              : flattenPlatformOptions(labels.platformGroups)
+
+    const preferredPlatform =
+        initial?.platforms && initial.platforms.length > 0
+            ? mode === 'mobile' || isLocal
+                ? isLocal
+                    ? toLocalPublishPlatform(initial.platforms)
+                    : initial.platforms[0]
+                : initial.platforms[0]
+            : undefined
 
     let platforms: string[]
-    if (initial?.platforms && initial.platforms.length > 0) {
-        platforms =
-            mode === 'mobile' || isLocal
-                ? [
-                      isLocal
-                          ? toLocalPublishPlatform(initial.platforms)
-                          : initial.platforms[0],
-                  ]
-                : [...initial.platforms]
+    if (mode === 'mobile' || isLocal) {
+        const selected = resolveEnabledPlatform(
+            platformOptions,
+            preferredPlatform,
+        )
+        platforms = selected ? [selected] : []
+    } else if (initial?.platforms && initial.platforms.length > 0) {
+        platforms = initial.platforms.filter((platform) =>
+            platformOptions.some(
+                (item) => item.value === platform && !item.disabled,
+            ),
+        )
+        if (platforms.length === 0) {
+            const fallback = resolveEnabledPlatform(platformOptions)
+            platforms = fallback ? [fallback] : []
+        }
     } else {
-        platforms = defaultPlatforms
+        platforms = [...DEFAULT_PUBLISH_DIALOG_PLATFORMS].filter((platform) =>
+            platformOptions.some(
+                (item) => item.value === platform && !item.disabled,
+            ),
+        )
+        if (platforms.length === 0) {
+            const fallback = resolveEnabledPlatform(platformOptions)
+            platforms = fallback ? [fallback] : []
+        }
     }
 
     return {
         method,
         platforms,
         debug: initial?.debug ?? false,
-        description: initial?.description?.trim() || DEFAULT_DESCRIPTION,
+        description:
+            initial?.description?.trim() || labels.descriptionPlaceholder,
     }
 }
 
@@ -682,6 +734,22 @@ export function PublishDialog({
     function handleSubmit(e: React.FormEvent) {
         e.preventDefault()
         if (values.platforms.length === 0) {
+            setError(labels.platformRequired)
+            return
+        }
+        const mobile = mode === 'mobile'
+        const local = !mobile && values.method === PUBLISH_METHOD_LOCAL
+        const optionList = mobile
+            ? (labels.platformOptions ?? [])
+            : local
+              ? (labels.localPlatformOptions ?? [])
+              : flattenPlatformOptions(labels.platformGroups)
+        const hasDisabledSelection = values.platforms.some((platform) =>
+            optionList.some(
+                (item) => item.value === platform && item.disabled,
+            ),
+        )
+        if (hasDisabledSelection) {
             setError(labels.platformRequired)
             return
         }

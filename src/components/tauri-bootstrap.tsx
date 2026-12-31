@@ -4,7 +4,7 @@ import { useEffect } from 'react'
 import { isTauri } from '@tauri-apps/api/core'
 import { openExternal } from '@/lib/open-external'
 
-/** Open external links via the system browser in the desktop shell. */
+/** Desktop shell bootstrap: external links + disable native context menu. */
 export function TauriBootstrap() {
     useEffect(() => {
         if (!isTauri()) return
@@ -28,8 +28,23 @@ export function TauriBootstrap() {
             void openExternal(href)
         }
 
+        /** Block the WebView native right-click menu; custom React menus still work. */
+        function handleContextMenu(event: MouseEvent) {
+            event.preventDefault()
+        }
+
         document.addEventListener('click', handleClick)
-        return () => document.removeEventListener('click', handleClick)
+        // Keep native right-click in dev for inspect / debugging.
+        const blockContextMenu = process.env.NODE_ENV !== 'development'
+        if (blockContextMenu) {
+            document.addEventListener('contextmenu', handleContextMenu)
+        }
+        return () => {
+            document.removeEventListener('click', handleClick)
+            if (blockContextMenu) {
+                document.removeEventListener('contextmenu', handleContextMenu)
+            }
+        }
     }, [])
 
     return null

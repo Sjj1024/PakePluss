@@ -13,7 +13,11 @@ export type AppRelease = {
     projectId: string
     name: string
     downloadUrl: string
+    /** Local packed file path; used to reveal the artifact in Finder/Explorer. */
+    localPath?: string
     appType: AppReleaseType
+    /** APP version at pack/publish time, e.g. `1.0.0`. Older records may omit it. */
+    version?: string
     sizeBytes: number
     publishedAt: number
 }

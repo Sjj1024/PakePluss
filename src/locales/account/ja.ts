@@ -25,12 +25,31 @@ export const jaAccountStrings = {
 
     profileLoading: 'アカウント情報を読み込み中…',
     logout: 'ログアウト',
+    logoutConfirmTitle: 'ログアウト',
+    logoutConfirmMessage:
+        'ログアウトするとローカルのプロジェクトがすべて削除されます。よろしいですか？',
+    cancel: 'キャンセル',
+    confirm: '確定',
     labelNickname: 'ニックネーム',
+    nicknameEditHint: 'ダブルクリックで編集、Enter で保存',
+    nicknameSaving: '保存中…',
+    nicknameSaveSuccess: 'ニックネームを更新しました',
+    nicknameEmpty: 'ニックネームを入力してください',
+    nicknameSaveFailed: '保存に失敗しました。しばらくしてから再試行してください。',
     labelEmail: 'メール',
+    emailCopyHint: 'クリックしてメールをコピー',
+    emailCopied: 'メールをコピーしました',
+    emailCopyFailed: 'コピーに失敗しました。しばらくしてから再試行してください。',
     labelRole: 'ロール',
     labelStatus: 'ステータス',
     labelPoints: 'ポイント',
     labelCreatedAt: '登録日時',
+    labelGoogleBind: 'Google',
+    labelGithubBind: 'GitHub',
+    bindStatusBound: '連携済み',
+    bindStatusUnbound: '未連携',
+    bindActionBind: '連携する',
+    bindActionUnbind: '解除',
 
     environmentDescDesktop:
         'このデスクトップクライアントの実行環境と API 接続情報です。',
@@ -38,7 +57,6 @@ export const jaAccountStrings = {
     labelRuntime: '実行環境',
     runtimeDesktop: 'Tauri 2 デスクトップクライアント',
     runtimeWeb: 'Web ブラウザ',
-    labelApiUrl: 'API URL',
     labelAppVersion: 'アプリバージョン',
     labelRust: 'rust',
     labelNode: 'node',
@@ -46,7 +64,6 @@ export const jaAccountStrings = {
     labelJava: 'java',
     labelPython: 'python',
     labelCpp: 'c++',
-    labelWeb: 'web',
     labelWebStore: 'WebStore',
 
     phoneApiPlaceholderDesc:
@@ -57,13 +74,15 @@ export const jaAccountStrings = {
     tauriApiPlaceholderBody:
         'デスクトップでのデバッグと管理のため、より多くの TauriApi 設定に対応予定です。',
 
-    aboutDescription:
-        'PacBao — Web アプリをクロスプラットフォームのデスクトップ／モバイルへ。',
     aboutBody:
-        'PacBao は Tauri 2 と Next.js を基盤に、Web プロジェクトを Windows / macOS / Linux デスクトップおよびモバイルインストーラへ素早くビルドできます。',
-    aboutDesktopBadge: 'デスクトップクライアントで実行中',
-    aboutOpenSourcePrefix: 'オープンソースです。詳細は',
-    aboutOpenSourceSuffix: 'をご覧ください。',
+        'PacBao はオープンソースのパッケージツールです。Web サイトを Windows / macOS / Linux デスクトップおよび Android / iOS 向けアプリへ素早く変換できます。一度設定すれば必要なインストーラを書き出せ、試用や社内配布に適しています。',
+    aboutLinkWebsite: '公式サイト',
+    aboutLinkTutorial: '使い方',
+    aboutLinkOpenSource: 'オープンソース',
+    aboutFollowUs: 'フォロー',
+    aboutSponsorTitle: 'スポンサー',
+    aboutSponsorBody:
+        'PacBao はオープンソースです。マルチプラットフォーム対応・互換性・ドキュメントに継続して取り組んでいます。役に立った場合は、リポジトリや公式チャネルからスポンサー方法をお問い合わせください。保守と新機能の開発を支えていただけます。',
 
     authLoginTitle: 'ログイン',
     authRegisterTitle: '登録',
@@ -80,6 +99,8 @@ export const jaAccountStrings = {
     passwordLabel: 'パスワード',
     emailPlaceholder: 'you@example.com',
     passwordPlaceholder: '••••••••',
+    showPassword: 'パスワードを表示',
+    hidePassword: 'パスワードを隠す',
     forgotPassword: 'パスワードをお忘れですか？',
     loginSubmit: 'ログイン',
     loginSubmitting: 'ログイン中…',
@@ -99,4 +120,5 @@ export const jaAccountStrings = {
     errLoginFailed: 'ログインに失敗しました。しばらくしてから再試行してください。',
     errRegisterFailed: '登録に失敗しました。しばらくしてから再試行してください。',
     errEmailRegistered: 'このメールは既に登録済みです。ログインしてください。',
+    authFeatureDisabled: 'この機能はまだ有効になっていません。しばらくしてから再度お試しください。',
 } satisfies AccountStrings

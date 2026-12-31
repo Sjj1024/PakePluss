@@ -1,20 +1,12 @@
-import type { PpConfig } from '@/lib/ppconfig'
+import type { AppConfig } from '@/lib/app-config'
 
-export type ProjectStatus = 'normal' | 'publishing' | 'banned' | 'deleted'
+export type ProjectStatus = 'normal' | 'publishing' | 'banned'
 
-export type ApiProject = {
-    id: number
-    name: string
-    show_name?: string
-    app_id?: string
-    version?: string
-    description: string
-    url: string
-    icon: string
-    config?: PpConfig
+/** Local / API project document — AppConfig plus optional cloud fields. */
+export type ApiProject = AppConfig & {
+    serverId?: number
     status?: ProjectStatus
-    createdAt: number
-    updatedAt: number
+    syncDirty?: boolean
 }
 
 export type ListProjectsParams = {
@@ -29,35 +21,17 @@ export type ListProjectsResponse = {
     total: number
 }
 
-export type CreateProjectParams = {
-    name: string
-    show_name?: string
-    app_id?: string
-    description?: string
-    url?: string
-    icon?: string
-    config?: string | Record<string, unknown>
-    download_links?: string | Record<string, unknown>
-    status?: ProjectStatus
+export type CreateProjectParams = Partial<AppConfig> & {
+    showName: string
 }
 
 export type CreateProjectResponse = {
     success: true
-    id: number
+    id: string
 }
 
-export type UpdateProjectParams = {
-    id: number
-    name?: string
-    show_name?: string
-    app_id?: string
-    version?: string
-    description?: string
-    url?: string
-    icon?: string
-    config?: string | Record<string, unknown>
-    download_links?: string | Record<string, unknown>
-    status?: ProjectStatus
+export type UpdateProjectParams = Partial<AppConfig> & {
+    id: string
 }
 
 export type UpdateProjectResponse = {
@@ -71,6 +45,18 @@ export type DeleteProjectResponse = {
 export type ProjectErrorBody = {
     success?: false
     message?: string
+}
+
+export type AppsSyncSkipped = {
+    name: string
+    reason: 'stale'
+    server: ApiProject
+}
+
+export type AppsSyncResult = {
+    upserted: ApiProject[]
+    skipped: AppsSyncSkipped[]
+    errors: Array<{ name: string; message: string }>
 }
 
 /** Legacy packager Tauri project shape (kept for pack-api; not used by UI). */
@@ -107,6 +93,9 @@ export type AppProject = {
     webClipOrganization: string
     webClipDescription: string
     injectJs: string
+    sourceType: string
+    htmlDir: string
+    htmlEntry: string
     createdAt: number
     updatedAt: number
 }

@@ -122,6 +122,55 @@ export async function fetchCurrentUser(token: string): Promise<AuthUser> {
     return normalizeUser(user)
 }
 
+/** Seed URL that 302-redirects to a stable image URL. */
+export const DEFAULT_AVATAR_SEED_URL = 'https://picsum.photos/200'
+
+/**
+ * Follow picsum's 302 and return the final image URL for storing as avatar.
+ * Falls back to the seed URL if redirect resolution fails.
+ */
+export async function resolveDefaultAvatarUrl(): Promise<string> {
+    try {
+        const res = await fetch(DEFAULT_AVATAR_SEED_URL, {
+            method: 'HEAD',
+            redirect: 'follow',
+            cache: 'no-store',
+        })
+        const finalUrl = res.url?.trim()
+        if (finalUrl) return finalUrl
+    } catch {
+        /* try GET below */
+    }
+
+    try {
+        const res = await fetch(DEFAULT_AVATAR_SEED_URL, {
+            method: 'GET',
+            redirect: 'follow',
+            cache: 'no-store',
+        })
+        void res.body?.cancel()
+        const finalUrl = res.url?.trim()
+        if (finalUrl) return finalUrl
+    } catch {
+        /* ignore */
+    }
+
+    return DEFAULT_AVATAR_SEED_URL
+}
+
+/** PATCH /me — only send fields that should change. */
+export async function updateCurrentUser(
+    token: string,
+    patch: { nickname?: string; avatar?: string | null },
+): Promise<AuthUser> {
+    const user = await authFetch<AuthUser>('/me', {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${token}` },
+        body: JSON.stringify(patch),
+    })
+    return normalizeUser(user)
+}
+
 export function getOAuthStartUrl(provider: 'google' | 'github'): string {
     return `${getApiBaseUrl()}/auth/oauth/${provider}`
 }

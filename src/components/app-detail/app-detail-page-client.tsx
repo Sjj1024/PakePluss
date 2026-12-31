@@ -6,8 +6,12 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import {
     formErrorClass,
+    formCheckboxClass,
     formInputClass,
     formLabelClass,
+    formInputInnerClass,
+    formInputShellClass,
+    formInputSuffixButtonClass,
     windowSizeInputClass,
 } from '@/components/app-detail/form-field-styles'
 import { FormSingleSelect } from '@/components/app-detail/form-single-select'
@@ -25,7 +29,11 @@ import {
 import { ReleaseHistorySection } from '@/components/app-detail/release-history-section'
 import {
     PhoneConfigSection,
+    normalizePhoneOrientation,
+    normalizePhoneSafeArea,
     type PhoneConfigLabels,
+    type PhoneOrientationKey,
+    type PhoneSafeAreaKey,
 } from '@/components/app-detail/phone-config-section'
 import {
     DesktopConfigSection,
@@ -38,6 +46,7 @@ import {
 } from '@/components/app-detail/startup-config-section'
 import { headerIconButtonClass } from '@/components/home/header-actions'
 import { useAuthUser } from '@/hooks/use-auth-user'
+import { useIconSrc } from '@/hooks/use-icon-src'
 import {
     APP_ICON_PLACEHOLDER_SRC,
     DEFAULT_ICON_BORDER_RADIUS,
@@ -51,9 +60,8 @@ import { APP_DETAIL_STRINGS, type AppDetailStrings } from '@/locales/app-detail'
 import { HOME_STRINGS } from '@/locales/home'
 import { selectLocale, useLocaleStore } from '@/stores/locale-store'
 import { resolveAppDetailId } from '@/lib/app-detail-route'
-import { getAuthUser } from '@/lib/auth-token'
 import { createBuildTask, BuildTaskApiError } from '@/lib/build-task-api'
-import { FileApiError, resolveIconPair, toIconSrc } from '@/lib/file-api'
+import { FileApiError, pickPackIconSource, resolveIconPair } from '@/lib/file-api'
 import { migrateProjectIconsToDisk } from '@/lib/migrate-project-icons'
 import {
     listenPackProgress,
@@ -67,17 +75,30 @@ import {
     templateEnsure,
 } from '@/lib/pack-api'
 import { openPreviewWindow } from '@/lib/preview-window'
-import type { AppProject } from '@/lib/project-types'
-import { useLoadingStore } from '@/stores/loading-store'
-import { usePackStore } from '@/stores/pack-store'
 import {
-    applyFormToPpConfig,
-    applyMobilePublishToPpConfig,
-    applyPublishToPpConfig,
+    htmlDirListEntries,
+    htmlEntryOptionLabel,
+    htmlPreviewErrorCode,
+    htmlPreviewStart,
+    htmlPreviewStop,
+    pickDefaultHtmlEntry,
+    type HtmlDirEntry,
+} from '@/lib/html-preview-api'
+import { pickLocalDirectory } from '@/lib/pick-directory'
+import { useTauriDesktop } from '@/hooks/use-tauri-desktop'
+import {
+    normalizeAppConfig,
+    type AppConfig,
+} from '@/lib/app-config'
+import type { AppProject } from '@/lib/project-types'
+import {
+    applyMobilePublishToAppConfig,
+    applyPublishToAppConfig,
     buildMobilePublishTaskPayload,
-    buildPpConfigFromApiProject,
     buildPublishTaskPayload,
-    mobilePublishInitialValuesFromPpConfig,
+    DEFAULT_MOBILE_PUBLISH_DIALOG_PLATFORMS,
+    DEFAULT_PUBLISH_DIALOG_PLATFORMS,
+    isPublishPlatformPackEnabled,
     PUBLISH_METHOD_CLOUD,
     PUBLISH_METHOD_LOCAL,
     PUBLISH_METHOD_ELECTRON,
@@ -92,10 +113,19 @@ import {
     PUBLISH_PLATFORM_MAC_X64,
     PUBLISH_PLATFORM_WIN_ARM,
     PUBLISH_PLATFORM_WIN_X64,
-    publishInitialValuesFromPpConfig,
     type PublishFormValues,
-    type PpConfig,
-} from '@/lib/ppconfig'
+} from '@/lib/publish'
+import type { PackEnabledConfig } from '@/lib/update-manifest'
+import { useLoadingStore } from '@/stores/loading-store'
+import {
+    localPackAppType,
+    usePackHistoryStore,
+} from '@/stores/pack-history-store'
+import { usePackStore } from '@/stores/pack-store'
+import {
+    selectPackEnabled,
+    useRemoteConfigStore,
+} from '@/stores/remote-config-store'
 import {
     deleteProject as deleteProjectApi,
     getProject,
@@ -103,8 +133,6 @@ import {
     updateProject as updateProjectApi,
 } from '@/lib/project-api'
 import {
-    mergeProjectFromApi,
-    selectDeleteProject,
     selectProjectById,
     selectUpdateProject,
     selectUpsertProject,
@@ -126,7 +154,7 @@ const ScriptEditorSection = dynamic(
     }
 )
 
-type FormFields = 'show_name' | 'url' | 'app_id' | 'version'
+type FormFields = 'showName' | 'url' | 'appId' | 'version'
 
 type WindowMode = 'desktop' | 'android' | 'ios' | 'ipad' | 'custom'
 
@@ -140,38 +168,88 @@ const WINDOW_SIZE_PRESETS: Record<
     ipad: { width: 768, height: 1024 },
 }
 
+const WINDOW_MODES = new Set<WindowMode>([
+    'desktop',
+    'android',
+    'ios',
+    'ipad',
+    'custom',
+])
+
 const versionPattern = /^\d+\.\d+\.\d+$/
 
 const AUTO_SAVE_DELAY_MS = 700
 
 type FormSnapshotInput = {
-    show_name: string
+    showName: string
     url: string
-    app_id: string
+    htmlDir: string
+    htmlEntry: string
+    appId: string
     version: string
     description: string
     keepWindow: boolean
     singleton: boolean
+    /** Development debug — maps to root `devtools`. */
+    devtools: boolean
+    disableContextMenu: boolean
+    windowMode: WindowMode
+    windowWidth: number
+    windowHeight: number
+    userAgent: string
+    proxyUrl: string
+    additionalBrowserArgs: string
     icon: string
     iconSource: string
-    iconBorderRadius: number
+    iconRadius: number
     iconTransform: IconTransform
+    safeArea: PhoneSafeAreaKey
+    orientation: PhoneOrientationKey
+}
+
+function resolveWindowMode(raw: string): WindowMode {
+    return WINDOW_MODES.has(raw as WindowMode) ? (raw as WindowMode) : 'custom'
 }
 
 function buildFormSnapshot(input: FormSnapshotInput): string {
     return JSON.stringify({
-        show_name: input.show_name.trim(),
+        showName: input.showName.trim(),
         url: input.url.trim(),
-        app_id: input.app_id.trim(),
+        htmlDir: input.htmlDir.trim(),
+        htmlEntry: input.htmlEntry.trim(),
+        appId: input.appId.trim(),
         version: input.version.trim() || '1.0.0',
         description: input.description.trim(),
         keepWindow: input.keepWindow,
         singleton: input.singleton,
+        devtools: input.devtools,
+        disableContextMenu: input.disableContextMenu,
+        windowMode: input.windowMode,
+        windowWidth: input.windowWidth,
+        windowHeight: input.windowHeight,
+        userAgent: input.userAgent.trim(),
+        proxyUrl: input.proxyUrl.trim(),
+        additionalBrowserArgs: input.additionalBrowserArgs.trim(),
         icon: input.icon,
         iconSource: input.iconSource,
-        iconBorderRadius: input.iconBorderRadius,
+        iconRadius: input.iconRadius,
         iconTransform: input.iconTransform,
+        safeArea: input.safeArea,
+        orientation: input.orientation,
     })
+}
+
+/** Store/API accept nested merges; types expose full AppConfig nests. */
+function asAppConfigPatch(
+    patch: Omit<Partial<AppConfig>, 'desktop' | 'mobile' | 'webclip' | 'window' | 'launch'> & {
+        desktop?: Partial<AppConfig['desktop']>
+        mobile?: Partial<AppConfig['mobile']>
+        webclip?: Partial<AppConfig['webclip']>
+        window?: Partial<AppConfig['window']>
+        launch?: Partial<AppConfig['launch']>
+    }
+): Partial<AppConfig> {
+    return patch as Partial<AppConfig>
 }
 
 function buildLocalPackProject(input: {
@@ -185,13 +263,18 @@ function buildLocalPackProject(input: {
     debug: boolean
     windowPersist: boolean
     singleton: boolean
+    htmlDir: string
+    htmlEntry: string
     createdAt: number
+    safeArea: string
+    orientation: string
 }): AppProject {
     const now = Date.now()
+    const htmlDir = input.htmlDir.trim()
     return {
         id: input.id,
         name: input.name,
-        url: input.url,
+        url: htmlDir ? '' : input.url,
         packageId: input.packageId,
         version: input.version,
         description: input.description,
@@ -206,19 +289,33 @@ function buildLocalPackProject(input: {
         windowMode: 'desktop',
         windowWidth: 1200,
         windowHeight: 800,
-        safeArea: 'all',
-        orientation: 'all',
+        safeArea: normalizePhoneSafeArea(input.safeArea),
+        orientation: normalizePhoneOrientation(input.orientation),
         webClipFullScreen: true,
         webClipRemovable: true,
         webClipOrganization: '',
         webClipDescription: input.description,
         injectJs: '',
+        sourceType: htmlDir ? 'html' : 'url',
+        htmlDir,
+        htmlEntry: htmlDir ? input.htmlEntry.trim() : '',
         createdAt: input.createdAt,
         updatedAt: now,
     }
 }
 
-function publishDialogLabels(t: AppDetailStrings): PublishDialogLabels {
+function publishDialogLabels(
+    t: AppDetailStrings,
+    packEnabled: PackEnabledConfig,
+    htmlFolderMode: boolean,
+): PublishDialogLabels {
+    const packDisabled = (platform: string) => {
+        if (htmlFolderMode && platform === PUBLISH_PLATFORM_IOSCLIP) {
+            return true
+        }
+        return !isPublishPlatformPackEnabled(packEnabled, platform)
+    }
+
     return {
         title: t.publishDialogTitle,
         closeAria: t.publishDialogClose,
@@ -254,10 +351,12 @@ function publishDialogLabels(t: AppDetailStrings): PublishDialogLabels {
                     {
                         value: PUBLISH_PLATFORM_WIN_X64,
                         label: t.publishPlatformWindowsX64,
+                        disabled: packDisabled(PUBLISH_PLATFORM_WIN_X64),
                     },
                     {
                         value: PUBLISH_PLATFORM_WIN_ARM,
                         label: t.publishPlatformWindowsArm64,
+                        disabled: packDisabled(PUBLISH_PLATFORM_WIN_ARM),
                     },
                 ],
             },
@@ -268,10 +367,12 @@ function publishDialogLabels(t: AppDetailStrings): PublishDialogLabels {
                     {
                         value: PUBLISH_PLATFORM_MAC_X64,
                         label: t.publishPlatformMacIntelX64,
+                        disabled: packDisabled(PUBLISH_PLATFORM_MAC_X64),
                     },
                     {
                         value: PUBLISH_PLATFORM_MAC_ARM,
                         label: t.publishPlatformMacAppleSilicon,
+                        disabled: packDisabled(PUBLISH_PLATFORM_MAC_ARM),
                     },
                 ],
             },
@@ -294,28 +395,40 @@ function publishDialogLabels(t: AppDetailStrings): PublishDialogLabels {
             {
                 value: PUBLISH_PLATFORM_ANDROID,
                 label: t.publishLocalPlatformAndroid,
+                disabled: packDisabled(PUBLISH_PLATFORM_ANDROID),
             },
             {
                 value: PUBLISH_PLATFORM_IOS,
                 label: t.publishLocalPlatformIos,
+                disabled: packDisabled(PUBLISH_PLATFORM_IOS),
             },
             {
                 value: PUBLISH_PLATFORM_IOSCLIP,
                 label: t.publishLocalPlatformWebclip,
+                disabled: packDisabled(PUBLISH_PLATFORM_IOSCLIP),
             },
             {
                 value: PUBLISH_PLATFORM_WINDOWS,
                 label: t.publishLocalPlatformWindows,
+                disabled: packDisabled(PUBLISH_PLATFORM_WINDOWS),
             },
             {
                 value: PUBLISH_PLATFORM_MACOS,
                 label: t.publishLocalPlatformMacos,
+                disabled: packDisabled(PUBLISH_PLATFORM_MACOS),
             },
         ],
     }
 }
 
-function mobilePublishDialogLabels(t: AppDetailStrings): PublishDialogLabels {
+function mobilePublishDialogLabels(
+    t: AppDetailStrings,
+    packEnabled: PackEnabledConfig,
+    htmlFolderMode: boolean,
+): PublishDialogLabels {
+    const packDisabled = (platform: string) =>
+        htmlFolderMode || !isPublishPlatformPackEnabled(packEnabled, platform)
+
     return {
         title: t.publishDialogTitle,
         closeAria: t.publishDialogClose,
@@ -336,14 +449,17 @@ function mobilePublishDialogLabels(t: AppDetailStrings): PublishDialogLabels {
             {
                 value: PUBLISH_PLATFORM_ANDROID,
                 label: t.publishMobilePlatformAndroid,
+                disabled: packDisabled(PUBLISH_PLATFORM_ANDROID),
             },
             {
                 value: PUBLISH_PLATFORM_IOS,
                 label: t.publishMobilePlatformIos,
+                disabled: packDisabled(PUBLISH_PLATFORM_IOS),
             },
             {
                 value: PUBLISH_PLATFORM_IOSCLIP,
                 label: t.publishMobilePlatformIosclip,
+                disabled: packDisabled(PUBLISH_PLATFORM_IOSCLIP),
             },
         ],
     }
@@ -353,17 +469,30 @@ function releaseHistoryLabels(t: AppDetailStrings) {
     return {
         title: t.releaseHistory,
         colAppName: t.releaseHistoryColAppName,
-        colDownloadQr: t.releaseHistoryColDownloadQr,
+        colVersion: t.releaseHistoryColVersion,
+        colDownloadLink: t.releaseHistoryColDownloadLink,
         colAppType: t.releaseHistoryColAppType,
         colAppSize: t.releaseHistoryColAppSize,
         colPublishedAt: t.releaseHistoryColPublishedAt,
         colActions: t.releaseHistoryColActions,
         download: t.releaseHistoryDownload,
+        showInFolder: t.releaseHistoryShowInFolder,
+        delete: t.releaseHistoryDelete,
+        deleteConfirm: t.releaseHistoryDeleteConfirm,
+        cancel: t.publishCancel,
+        confirm: t.publishConfirm,
         empty: t.releaseHistoryEmpty,
-        loading: t.releaseHistoryLoading,
-        loadFailed: t.releaseHistoryLoadFailed,
-        refresh: t.releaseHistoryRefresh,
-        qrCodeAria: t.releaseHistoryQrCodeAria,
+        downloadLinkAria: t.releaseHistoryDownloadLinkAria,
+        upload: t.releaseHistoryUpload,
+        uploading: t.releaseHistoryUploading,
+        copyLink: t.releaseHistoryCopyLink,
+        copied: t.releaseHistoryCopied,
+        uploadNeedLogin: t.releaseHistoryUploadNeedLogin,
+        uploadMissingFile: t.releaseHistoryUploadMissingFile,
+        uploadTooLarge: t.releaseHistoryUploadTooLarge,
+        uploadFailed: t.releaseHistoryUploadFailed,
+        deleteNeedLogin: t.releaseHistoryDeleteNeedLogin,
+        deleteFailed: t.releaseHistoryDeleteFailed,
         appTypes: {
             android: t.releaseHistoryAppTypeAndroid,
             ios: t.releaseHistoryAppTypeIos,
@@ -378,6 +507,20 @@ function releaseHistoryLabels(t: AppDetailStrings) {
 
 function phoneConfigLabels(t: AppDetailStrings): PhoneConfigLabels {
     return {
+        safeAreaLabel: t.phoneSafeAreaLabel,
+        orientationLabel: t.phoneOrientationLabel,
+        safeAreaOptions: {
+            all: t.phoneSafeAreaAll,
+            hide_bottom: t.phoneSafeAreaKeepTop,
+            hide_top: t.phoneSafeAreaKeepBottom,
+            transparent: t.phoneSafeAreaTransparent,
+            hide_all: t.phoneSafeAreaFullscreen,
+        },
+        orientationOptions: {
+            all: t.phoneOrientationAll,
+            portrait: t.phoneOrientationPortrait,
+            landscape: t.phoneOrientationLandscape,
+        },
         permissionsTitle: t.phonePermissionsTitle,
         webClipTitle: t.phoneWebClipTitle,
         permissions: {
@@ -435,9 +578,7 @@ function desktopWindowOptionLabels(
         minimizable: t.desktopWinMinimizable,
         acceptFirstMouse: t.desktopWinAcceptFirstMouse,
         hiddenTitle: t.desktopWinHiddenTitle,
-        tauriApi: t.desktopWinTauriApi,
         zoomHotkeysEnabled: t.desktopWinZoomHotkeysEnabled,
-        backgroundThrottling: t.desktopWinBackgroundThrottling,
         javascriptDisabled: t.desktopWinJavascriptDisabled,
         incognito: t.desktopWinIncognito,
     }
@@ -448,11 +589,9 @@ function desktopConfigLabels(t: AppDetailStrings): DesktopConfigLabels {
         featuresTitle: t.desktopFeaturesTitle,
         windowOptionsTitle: t.desktopWindowOptionsTitle,
         features: {
-            keepWindow: t.desktopFeatureKeepWindow,
-            singleton: t.desktopFeatureSingleton,
-            disableContextMenu: t.desktopFeatureDisableContextMenu,
             allowCors: t.desktopFeatureAllowCors,
             bootAutoStart: t.desktopFeatureBootAutoStart,
+            tauriApi: t.desktopWinTauriApi,
         },
         windowOptions: desktopWindowOptionLabels(t),
         additionalBrowserArgsLabel: t.additionalBrowserArgsLabel,
@@ -511,17 +650,20 @@ function isValidUrl(value: string) {
 
 /** Required software-config fields for preview and pack/publish. */
 function collectRequiredConfigErrors(
-    input: Pick<FormSnapshotInput, 'show_name' | 'url' | 'app_id' | 'version'>,
+    input: Pick<FormSnapshotInput, 'showName' | 'url' | 'htmlDir' | 'appId' | 'version'>,
     t: AppDetailStrings
 ): Partial<Record<FormFields, string>> {
     const next: Partial<Record<FormFields, string>> = {}
-    if (!input.show_name.trim()) next.show_name = t.appNameRequired
-    if (!input.app_id.trim()) next.app_id = t.appIdRequired
+    if (!input.showName.trim()) next.showName = t.appNameRequired
+    if (!input.appId.trim()) next.appId = t.appIdRequired
+    const trimmedHtmlDir = input.htmlDir.trim()
     const trimmedUrl = input.url.trim()
-    if (!trimmedUrl) {
-        next.url = t.websiteUrlRequired
-    } else if (!isValidUrl(trimmedUrl)) {
-        next.url = t.websiteUrlInvalid
+    if (!trimmedHtmlDir) {
+        if (!trimmedUrl) {
+            next.url = t.websiteUrlRequired
+        } else if (!isValidUrl(trimmedUrl)) {
+            next.url = t.websiteUrlInvalid
+        }
     }
     const trimmedVersion = input.version.trim()
     if (!trimmedVersion) {
@@ -549,10 +691,11 @@ export function AppDetailPageClient() {
     const locale = useLocaleStore(selectLocale)
     const homeT = HOME_STRINGS[locale]
     const t = APP_DETAIL_STRINGS[locale]
+    const isTauriDesktop = useTauriDesktop()
+    const packEnabled = useRemoteConfigStore(selectPackEnabled)
     const project = useProjectStore(selectProjectById(id))
     const upsertProject = useProjectStore(selectUpsertProject)
     const updateProject = useProjectStore(selectUpdateProject)
-    const removeProjectFromStore = useProjectStore(selectDeleteProject)
     const iconInputId = useId()
 
     const [hydrated, setHydrated] = useState(false)
@@ -561,9 +704,14 @@ export function AppDetailPageClient() {
     >('loading')
     const [detailError, setDetailError] = useState('')
     const { user: authUser } = useAuthUser()
-    const [show_name, setShow_name] = useState('')
+    const [showName, setShowName] = useState('')
+    const [isAppPublic, setIsAppPublic] = useState(false)
     const [url, setUrl] = useState('')
-    const [app_id, setApp_id] = useState('')
+    const [htmlDir, setHtmlDir] = useState('')
+    const [htmlEntry, setHtmlEntry] = useState('')
+    const [htmlEntries, setHtmlEntries] = useState<HtmlDirEntry[]>([])
+    const [appId, setAppId] = useState('')
+    const [isCompanyOwner, setIsCompanyOwner] = useState(false)
     const [version, setVersion] = useState('')
     const [description, setDescription] = useState('')
     const [windowMode, setWindowMode] = useState<WindowMode>('desktop')
@@ -578,9 +726,14 @@ export function AppDetailPageClient() {
     const [additionalBrowserArgs, setAdditionalBrowserArgs] = useState('')
     const [keepWindow, setKeepWindow] = useState(true)
     const [singleton, setSingleton] = useState(true)
+    const [devtools, setDevtools] = useState(false)
+    const [disableContextMenu, setDisableContextMenu] = useState(false)
+    const [safeArea, setSafeArea] = useState<PhoneSafeAreaKey>('all')
+    const [orientation, setOrientation] = useState<PhoneOrientationKey>('all')
     const [icon, setIcon] = useState('')
     const [iconSource, setIconSource] = useState('')
-    const [iconBorderRadius, setIconBorderRadius] = useState(
+    const iconDisplaySrc = useIconSrc(icon, id)
+    const [iconRadius, setIconRadius] = useState(
         DEFAULT_ICON_BORDER_RADIUS
     )
     const [iconTransform, setIconTransform] = useState<IconTransform>(
@@ -591,12 +744,10 @@ export function AppDetailPageClient() {
     const [errors, setErrors] = useState<Partial<Record<FormFields, string>>>(
         {}
     )
-    const [saving, setSaving] = useState(false)
     const [saveStatus, setSaveStatus] = useState<'idle' | 'error'>('idle')
     const [saveError, setSaveError] = useState('')
     const [saveToastOpen, setSaveToastOpen] = useState(false)
     const closeSaveToast = useCallback(() => setSaveToastOpen(false), [])
-    const [ppConfig, setPpConfig] = useState<PpConfig | null>(null)
     const [publishDialogOpen, setPublishDialogOpen] = useState(false)
     const [publishMode, setPublishMode] = useState<PublishDialogMode>('desktop')
     const [publishing, setPublishing] = useState(false)
@@ -615,34 +766,56 @@ export function AppDetailPageClient() {
     const savingRef = useRef(false)
     const pendingSaveRef = useRef(false)
     const formValuesRef = useRef({
-        show_name,
+        showName,
         url,
-        app_id,
+        htmlDir,
+        htmlEntry,
+        appId,
         version,
         description,
         keepWindow,
         singleton,
+        devtools,
+        disableContextMenu,
+        windowMode,
+        windowWidth,
+        windowHeight,
+        userAgent,
+        proxyUrl,
+        additionalBrowserArgs,
         icon,
         iconSource,
-        iconBorderRadius,
+        iconRadius,
         iconTransform,
-        ppConfig,
+        safeArea,
+        orientation,
         project,
         authUserId: authUser?.id as number | string | undefined,
     })
     formValuesRef.current = {
-        show_name,
+        showName,
         url,
-        app_id,
+        htmlDir,
+        htmlEntry,
+        appId,
         version,
         description,
         keepWindow,
         singleton,
+        devtools,
+        disableContextMenu,
+        windowMode,
+        windowWidth,
+        windowHeight,
+        userAgent,
+        proxyUrl,
+        additionalBrowserArgs,
         icon,
         iconSource,
-        iconBorderRadius,
+        iconRadius,
         iconTransform,
-        ppConfig,
+        safeArea,
+        orientation,
         project,
         authUserId: authUser?.id,
     }
@@ -666,7 +839,6 @@ export function AppDetailPageClient() {
             return
         }
 
-        const projectId = Number(id)
         const existing = useProjectStore
             .getState()
             .projects.find((item) => item.id === id)
@@ -674,40 +846,15 @@ export function AppDetailPageClient() {
         // Prefer local store so UI works without a backend.
         if (existing) {
             await migrateProjectIconsToDisk()
-            const refreshed =
-                useProjectStore
-                    .getState()
-                    .projects.find((item) => item.id === id) ?? existing
-            const config =
-                refreshed.ppConfig ??
-                buildPpConfigFromApiProject({
-                    name: refreshed.internalName || refreshed.show_name,
-                    show_name: refreshed.show_name,
-                    app_id: refreshed.app_id,
-                    url: refreshed.url,
-                    version: refreshed.version,
-                    icon: refreshed.icon,
-                })
-            setPpConfig(config)
             setDetailStatus('ready')
-            return
-        }
-
-        if (!Number.isFinite(projectId) || projectId <= 0) {
-            setDetailStatus('not-found')
             return
         }
 
         setDetailStatus('loading')
         setDetailError('')
         try {
-            const data = await getProject(projectId)
-            const config = data.config ?? buildPpConfigFromApiProject(data)
-            setPpConfig(config)
-            upsertProject({
-                ...mergeProjectFromApi(data, existing),
-                ppConfig: config,
-            })
+            const data = await getProject(id)
+            upsertProject(data)
             setDetailStatus('ready')
         } catch (err) {
             if (err instanceof ProjectApiError && err.code === 404) {
@@ -735,41 +882,77 @@ export function AppDetailPageClient() {
         hydratedFormIdRef.current = id
         skipAutoSaveRef.current = true
 
-        const config = ppConfig ?? project.ppConfig
-        const nextKeepWindow = config?.state ?? true
-        const nextSingleton = config?.single ?? true
+        const desktop = project.desktop
+        const win = project.window
+        const nextWindowMode = resolveWindowMode(desktop.windowMode)
+        const nextKeepWindow = desktop.keepWindow
+        const nextSingleton = desktop.singleton
+        const nextDevtools = project.devtools
+        const nextDisableContextMenu = desktop.disableContextMenu
+        const nextSafeArea = normalizePhoneSafeArea(project.mobile.safeArea)
+        const nextOrientation = normalizePhoneOrientation(
+            project.mobile.orientation,
+        )
 
-        setShow_name(project.show_name)
+        setShowName(project.showName)
+        setIsAppPublic(false)
         setUrl(project.url)
-        setApp_id(project.app_id)
+        setHtmlDir(project.htmlDir)
+        setHtmlEntry(project.htmlEntry)
+        setAppId(project.appId)
+        setIsCompanyOwner(false)
         setVersion(project.version)
-        setDescription(project.description)
+        const resolvedDescription =
+            project.description.trim() || t.defaultDescription
+        setDescription(resolvedDescription)
         setIcon(project.icon)
         setIconSource(project.iconSource)
-        setIconBorderRadius(project.iconBorderRadius)
-        setIconTransform(project.iconTransform)
+        setIconRadius(project.iconRadius)
+        setIconTransform(desktop.iconTransform)
         setKeepWindow(nextKeepWindow)
         setSingleton(nextSingleton)
+        setDevtools(nextDevtools)
+        setDisableContextMenu(nextDisableContextMenu)
+        setSafeArea(nextSafeArea)
+        setOrientation(nextOrientation)
+        setWindowMode(nextWindowMode)
+        setWindowWidth(win.width)
+        setWindowHeight(win.height)
+        setUserAgent(project.userAgent)
+        setProxyUrl(project.proxyUrl)
+        setAdditionalBrowserArgs(desktop.additionalBrowserArgs)
 
         lastSavedSnapshotRef.current = buildFormSnapshot({
-            show_name: project.show_name,
+            showName: project.showName,
             url: project.url,
-            app_id: project.app_id,
+            htmlDir: project.htmlDir,
+            htmlEntry: project.htmlEntry,
+            appId: project.appId,
             version: project.version,
-            description: project.description,
+            description: resolvedDescription,
             keepWindow: nextKeepWindow,
             singleton: nextSingleton,
+            devtools: nextDevtools,
+            disableContextMenu: nextDisableContextMenu,
+            windowMode: nextWindowMode,
+            windowWidth: win.width,
+            windowHeight: win.height,
+            userAgent: project.userAgent,
+            proxyUrl: project.proxyUrl,
+            additionalBrowserArgs: desktop.additionalBrowserArgs,
             icon: project.icon,
             iconSource: project.iconSource,
-            iconBorderRadius: project.iconBorderRadius,
-            iconTransform: project.iconTransform,
+            iconRadius: project.iconRadius,
+            iconTransform: desktop.iconTransform,
+            safeArea: nextSafeArea,
+            orientation: nextOrientation,
         })
 
         const timer = window.setTimeout(() => {
             skipAutoSaveRef.current = false
         }, 0)
         return () => clearTimeout(timer)
-    }, [id, project, ppConfig, detailStatus])
+    }, [id, project, detailStatus, t.defaultDescription])
 
     useEffect(() => {
         const htmlLang =
@@ -787,26 +970,97 @@ export function AppDetailPageClient() {
         }
     }, [])
 
+    useEffect(() => {
+        const folder = htmlDir.trim()
+        if (!folder) {
+            setHtmlEntries([])
+            setHtmlEntry('')
+            return
+        }
+        if (!isTauriDesktop) return
+        let cancelled = false
+        void htmlDirListEntries(folder)
+            .then((entries) => {
+                if (cancelled) return
+                if (entries.length === 0) {
+                    setHtmlEntries([])
+                    setHtmlEntry('')
+                    setErrors((prev) => ({
+                        ...prev,
+                        url: t.htmlPreviewNoHtml,
+                    }))
+                    return
+                }
+                setHtmlEntries(entries)
+                setHtmlEntry((prev) =>
+                    pickDefaultHtmlEntry(
+                        entries.map((item) => item.name),
+                        prev,
+                    ),
+                )
+                setErrors((prev) =>
+                    prev.url ? { ...prev, url: undefined } : prev,
+                )
+            })
+            .catch((err) => {
+                if (cancelled) return
+                setHtmlEntries([])
+                const code = htmlPreviewErrorCode(err)
+                setErrors((prev) => ({
+                    ...prev,
+                    url:
+                        code === 'html_preview_folder_missing'
+                            ? t.htmlPreviewFolderMissing
+                            : t.htmlPreviewNoHtml,
+                }))
+            })
+        return () => {
+            cancelled = true
+        }
+    }, [htmlDir, isTauriDesktop, t.htmlPreviewFolderMissing, t.htmlPreviewNoHtml])
+
     function handleMobileClick() {
         if (!ensureRequiredConfig()) return
         void (async () => {
             try {
+                const folder = htmlDir.trim()
+                let previewUrl = url
+                let previewGeneration: number | undefined
+                if (folder) {
+                    const started = await htmlPreviewStart(folder, htmlEntry)
+                    previewUrl = started.url
+                    previewGeneration = started.generation
+                }
                 await openPreviewWindow({
-                    title: show_name,
-                    url,
+                    title: showName,
+                    url: previewUrl,
                     width: windowWidth,
                     height: windowHeight,
                     icon,
+                    appId: id,
                     userAgent,
+                    onClosed:
+                        previewGeneration !== undefined
+                            ? () => {
+                                  void htmlPreviewStop(previewGeneration)
+                              }
+                            : undefined,
                 })
             } catch (err) {
+                const code = htmlPreviewErrorCode(err)
                 const message =
-                    err instanceof Error &&
-                    err.message === 'invalid preview url'
-                        ? t.websiteUrlInvalid
-                        : err instanceof Error
-                        ? err.message
-                        : t.websiteUrlInvalid
+                    code === 'html_preview_folder_missing'
+                        ? t.htmlPreviewFolderMissing
+                        : code === 'html_preview_no_html' ||
+                            code === 'html_preview_index_missing'
+                          ? t.htmlPreviewNoHtml
+                          : code === 'html_preview_entry_invalid'
+                            ? t.htmlPreviewEntryInvalid
+                            : code === 'html_preview_start_failed'
+                              ? t.htmlPreviewStartFailed
+                              : code === 'invalid preview url'
+                                ? t.websiteUrlInvalid
+                                : code || t.websiteUrlInvalid
                 setDeleteAlert({ open: true, message })
             }
         })()
@@ -825,8 +1079,10 @@ export function AppDetailPageClient() {
 
         try {
             setIsDeleting(true)
-            await deleteProjectApi(id)
-            removeProjectFromStore(id)
+            // Button loading only — no GlobalLoading overlay.
+            await deleteProjectApi(id, { silent: true })
+            usePackHistoryStore.getState().clearProject(id)
+            setDeleteConfirmOpen(false)
             router.replace('/')
         } catch (err) {
             setIsDeleting(false)
@@ -920,7 +1176,7 @@ export function AppDetailPageClient() {
 
     function validate() {
         const next = collectRequiredConfigErrors(
-            { show_name, url, app_id, version },
+            { showName, url, htmlDir, appId, version },
             t
         )
         setErrors(next)
@@ -942,13 +1198,6 @@ export function AppDetailPageClient() {
         setEditorSource(dataUrl)
         setIconEditorOpen(true)
         e.target.value = ''
-    }
-
-    function openIconEditor() {
-        const source = iconSource || icon
-        if (!source) return
-        setEditorSource(source)
-        setIconEditorOpen(true)
     }
 
     function handleWindowModeChange(mode: WindowMode) {
@@ -983,7 +1232,7 @@ export function AppDetailPageClient() {
     }) {
         setIcon(result.icon)
         setIconSource(result.iconSource)
-        setIconBorderRadius(result.iconBorderRadius)
+        setIconRadius(result.iconBorderRadius)
         setIconTransform(result.iconTransform)
         setIconEditorOpen(false)
         setEditorSource('')
@@ -997,8 +1246,33 @@ export function AppDetailPageClient() {
     function handleIconRemove() {
         setIcon('')
         setIconSource('')
-        setIconBorderRadius(DEFAULT_ICON_BORDER_RADIUS)
+        setIconRadius(DEFAULT_ICON_BORDER_RADIUS)
         setIconTransform(getDefaultIconTransform())
+    }
+
+    async function handlePickHtmlFolder() {
+        const selected = await pickLocalDirectory(t.htmlFolderTitle)
+        if (!selected) return
+        setHtmlDir(selected)
+        if (errors.url) {
+            setErrors((prev) => ({
+                ...prev,
+                url: undefined,
+            }))
+        }
+    }
+
+    function handleClearHtmlFolder() {
+        setHtmlDir('')
+        setHtmlEntry('')
+        setHtmlEntries([])
+        setUrl('')
+        if (errors.url) {
+            setErrors((prev) => ({
+                ...prev,
+                url: undefined,
+            }))
+        }
     }
 
     function handlePublish() {
@@ -1018,10 +1292,14 @@ export function AppDetailPageClient() {
         setPublishing(true)
         setPublishError('')
         try {
-            const trimmedName = show_name.trim()
+            const trimmedName = showName.trim()
             const trimmedUrl = url.trim()
-            const trimmedAppId = app_id.trim()
+            const trimmedAppId = appId.trim()
             const trimmedVersion = version.trim()
+            if (htmlDir.trim() && publishMode === 'mobile') {
+                setPublishError(t.htmlPackNeedLocal)
+                return
+            }
             const localPlatform = values.platforms[0]
             const isLocalAndroid =
                 publishMode === 'desktop' &&
@@ -1056,6 +1334,20 @@ export function AppDetailPageClient() {
                     return
                 }
 
+                if (
+                    localPlatform &&
+                    !isPublishPlatformPackEnabled(packEnabled, localPlatform)
+                ) {
+                    setPublishError(t.publishComingSoon)
+                    return
+                }
+
+                const trimmedHtmlDir = htmlDir.trim()
+                if (trimmedHtmlDir && isLocalWebclip) {
+                    setPublishError(t.htmlPackDesktopOnly)
+                    return
+                }
+
                 const packProject = buildLocalPackProject({
                     id: project.id,
                     name: trimmedName,
@@ -1063,18 +1355,22 @@ export function AppDetailPageClient() {
                     packageId: trimmedAppId,
                     version: trimmedVersion,
                     description: values.description.trim() || description,
-                    icon: icon || iconSource,
+                    icon: pickPackIconSource(icon, iconSource),
                     debug: values.debug,
                     windowPersist: keepWindow,
                     singleton,
+                    htmlDir: trimmedHtmlDir,
+                    htmlEntry: htmlEntry.trim(),
                     createdAt: project.createdAt,
+                    safeArea,
+                    orientation,
                 })
 
                 const packStore = usePackStore.getState()
                 const loadingStore = useLoadingStore.getState()
                 packStore.reset()
                 packStore.setPacking(true)
-                loadingStore.start()
+                loadingStore.start('packing')
 
                 const unlisten = await listenPackProgress((progress) => {
                     usePackStore
@@ -1094,29 +1390,47 @@ export function AppDetailPageClient() {
                         ? await packMacos(packProject)
                         : await packAndroid(packProject)
                     packStore.setSuccess(result.outputPath, result.fileName)
-
-                    const nextConfig = applyPublishToPpConfig(
-                        ppConfig ??
-                            project.ppConfig ??
-                            buildPpConfigFromApiProject({
-                                name: project.internalName || project.show_name,
-                                show_name: trimmedName,
-                                app_id: trimmedAppId,
-                                url: trimmedUrl,
-                                version: trimmedVersion,
-                                icon: icon,
-                            }),
-                        values
-                    )
-                    setPpConfig(nextConfig)
-                    updateProject(id, {
-                        show_name: trimmedName,
-                        url: trimmedUrl,
-                        app_id: trimmedAppId,
+                    usePackHistoryStore.getState().addLocalPack({
+                        projectId: project.id,
+                        fileName: result.fileName,
+                        outputPath: result.outputPath,
+                        sizeBytes: result.sizeBytes,
+                        appType: localPackAppType(localPlatform ?? ''),
                         version: trimmedVersion,
-                        description: packProject.description,
-                        ppConfig: nextConfig,
                     })
+
+                    updateProject(
+                        id,
+                        asAppConfigPatch({
+                            showName: trimmedName,
+                            url: trimmedUrl,
+                            appId: trimmedAppId,
+                            version: trimmedVersion,
+                            description: packProject.description,
+                            debug: values.debug,
+                            iconSource,
+                            iconRadius,
+                            userAgent: userAgent.trim(),
+                            proxyUrl: proxyUrl.trim(),
+                            window: {
+                                width: windowWidth,
+                                height: windowHeight,
+                                title: trimmedName,
+                            },
+                            desktop: {
+                                keepWindow,
+                                singleton,
+                                disableContextMenu,
+                                windowMode,
+                                additionalBrowserArgs,
+                                iconTransform,
+                            },
+                            mobile: {
+                                safeArea,
+                                orientation,
+                            },
+                        })
+                    )
                     setPublishDialogOpen(false)
                     await revealPath(result.outputPath)
                     const successTemplate = isLocalWebclip
@@ -1145,6 +1459,7 @@ export function AppDetailPageClient() {
                 return
             }
 
+            // Cloud / Electron build tasks still expect a numeric pro_id.
             const projectId = Number(id)
             if (!Number.isFinite(projectId) || projectId <= 0) {
                 setPublishError(t.publishFailed)
@@ -1156,37 +1471,53 @@ export function AppDetailPageClient() {
             }
 
             const configInternalName =
-                project.internalName ||
-                ppConfig?.name ||
-                project.ppConfig?.name ||
-                project.show_name
-            const folder = `${authUser.id}/${configInternalName}`
+                project.name || project.showName || trimmedName
             const { icon: iconUrl, iconSource: nextIconSource } =
-                await resolveIconPair(icon, iconSource, folder)
-            const baseConfig =
-                ppConfig ??
-                project.ppConfig ??
-                buildPpConfigFromApiProject({
-                    name: configInternalName,
-                    show_name: trimmedName,
-                    app_id: trimmedAppId,
-                    url: trimmedUrl,
-                    version: trimmedVersion,
-                    icon: iconUrl,
-                })
-            const formConfig = applyFormToPpConfig(baseConfig, {
+                await resolveIconPair(icon, iconSource, project.id)
+            const formConfig = normalizeAppConfig({
+                ...project,
                 name: configInternalName,
                 showName: trimmedName,
+                appId: trimmedAppId,
                 url: trimmedUrl,
-                app_id: trimmedAppId,
                 version: trimmedVersion,
                 icon: iconUrl,
-                keepWindow,
-                singleton,
+                iconSource: nextIconSource,
+                iconRadius,
+                userAgent: userAgent.trim(),
+                proxyUrl: proxyUrl.trim(),
+                window: {
+                    ...project.window,
+                    width: windowWidth,
+                    height: windowHeight,
+                    title: trimmedName,
+                },
+                desktop: {
+                    ...project.desktop,
+                    iconTransform,
+                    keepWindow,
+                    singleton,
+                    disableContextMenu,
+                    windowMode,
+                    additionalBrowserArgs,
+                },
+                mobile: {
+                    ...project.mobile,
+                    safeArea,
+                    orientation,
+                },
             })
 
             if (publishMode === 'mobile') {
-                const nextConfig = applyMobilePublishToPpConfig(
+                const mobilePlatform = values.platforms[0]
+                if (
+                    mobilePlatform &&
+                    !isPublishPlatformPackEnabled(packEnabled, mobilePlatform)
+                ) {
+                    setPublishError(t.publishComingSoon)
+                    return
+                }
+                const nextConfig = applyMobilePublishToAppConfig(
                     formConfig,
                     values
                 )
@@ -1203,18 +1534,41 @@ export function AppDetailPageClient() {
                     config: nextConfig,
                 })
                 await createBuildTask(payload)
-                setPpConfig(nextConfig)
-                updateProject(id, {
-                    show_name: trimmedName,
-                    url: trimmedUrl,
-                    app_id: trimmedAppId,
-                    version: trimmedVersion,
-                    icon: iconUrl,
-                    iconSource: nextIconSource,
-                    ppConfig: nextConfig,
-                })
+                updateProject(
+                    id,
+                    asAppConfigPatch({
+                        showName: trimmedName,
+                        url: trimmedUrl,
+                        appId: trimmedAppId,
+                        version: trimmedVersion,
+                        icon: iconUrl,
+                        description: nextConfig.description,
+                        debug: values.debug,
+                        iconSource: nextIconSource,
+                        iconRadius,
+                        userAgent: userAgent.trim(),
+                        proxyUrl: proxyUrl.trim(),
+                        window: {
+                            width: windowWidth,
+                            height: windowHeight,
+                            title: trimmedName,
+                        },
+                        desktop: {
+                            iconTransform,
+                            keepWindow,
+                            singleton,
+                            disableContextMenu,
+                            windowMode,
+                            additionalBrowserArgs,
+                        },
+                        mobile: {
+                            safeArea,
+                            orientation,
+                        },
+                    })
+                )
             } else {
-                const nextConfig = applyPublishToPpConfig(formConfig, values)
+                const nextConfig = applyPublishToAppConfig(formConfig, values)
                 const payload = buildPublishTaskPayload({
                     pro_id: projectId,
                     name: nextConfig.name,
@@ -1225,19 +1579,43 @@ export function AppDetailPageClient() {
                     url: trimmedUrl,
                     icon: iconUrl,
                     publish: values.method,
+                    platforms: values.platforms,
                     config: nextConfig,
                 })
                 await createBuildTask(payload)
-                setPpConfig(nextConfig)
-                updateProject(id, {
-                    show_name: trimmedName,
-                    url: trimmedUrl,
-                    app_id: trimmedAppId,
-                    version: trimmedVersion,
-                    icon: iconUrl,
-                    iconSource: nextIconSource,
-                    ppConfig: nextConfig,
-                })
+                updateProject(
+                    id,
+                    asAppConfigPatch({
+                        showName: trimmedName,
+                        url: trimmedUrl,
+                        appId: trimmedAppId,
+                        version: trimmedVersion,
+                        icon: iconUrl,
+                        description: nextConfig.description,
+                        debug: values.debug,
+                        iconSource: nextIconSource,
+                        iconRadius,
+                        userAgent: userAgent.trim(),
+                        proxyUrl: proxyUrl.trim(),
+                        window: {
+                            width: windowWidth,
+                            height: windowHeight,
+                            title: trimmedName,
+                        },
+                        desktop: {
+                            iconTransform,
+                            keepWindow,
+                            singleton,
+                            disableContextMenu,
+                            windowMode,
+                            additionalBrowserArgs,
+                        },
+                        mobile: {
+                            safeArea,
+                            orientation,
+                        },
+                    })
+                )
             }
             if (iconUrl || nextIconSource) {
                 setIcon(iconUrl)
@@ -1268,10 +1646,11 @@ export function AppDetailPageClient() {
         if (snapshot === lastSavedSnapshotRef.current) return true
 
         const nextErrors: Partial<Record<FormFields, string>> = {}
-        if (!form.show_name.trim()) nextErrors.show_name = t.appNameRequired
-        if (!form.app_id.trim()) nextErrors.app_id = t.appIdRequired
+        if (!form.showName.trim()) nextErrors.showName = t.appNameRequired
+        if (!form.appId.trim()) nextErrors.appId = t.appIdRequired
         const trimmedUrl = form.url.trim()
-        if (trimmedUrl && !isValidUrl(trimmedUrl)) {
+        const trimmedHtmlDir = form.htmlDir.trim()
+        if (!trimmedHtmlDir && trimmedUrl && !isValidUrl(trimmedUrl)) {
             nextErrors.url = t.websiteUrlInvalid
         }
         const trimmedVersion = form.version.trim()
@@ -1281,99 +1660,111 @@ export function AppDetailPageClient() {
         setErrors(nextErrors)
         if (Object.keys(nextErrors).length > 0) return false
 
-        const projectId = Number(id)
-        if (!Number.isFinite(projectId) || projectId <= 0) {
+        if (!id) {
             setSaveStatus('error')
             setSaveError(t.saveFailed)
             return false
         }
 
-        const configInternalName =
-            form.project.internalName ||
-            form.ppConfig?.name ||
-            form.project.ppConfig?.name ||
-            form.project.show_name
-        // Local project store does not require login; fall back like create-project.
-        const authUserId = form.authUserId ?? getAuthUser()?.id ?? 'local'
+        const trimmedName = form.showName.trim()
 
         if (savingRef.current) {
+            // Coalesce: after the in-flight save finishes, React state + autosave
+            // effect will re-check dirtiness. Do not chain with a stale formValuesRef.
             pendingSaveRef.current = true
             return true
         }
 
         savingRef.current = true
-        setSaving(true)
         setSaveStatus('idle')
         setSaveError('')
 
         try {
-            const folder = `${authUserId}/${configInternalName}`
             const { icon: iconUrl, iconSource: nextIconSource } =
-                await resolveIconPair(form.icon, form.iconSource, folder)
-            const trimmedName = form.show_name.trim()
-            const trimmedAppId = form.app_id.trim()
+                await resolveIconPair(form.icon, form.iconSource, id)
+            const trimmedAppId = form.appId.trim()
             const nextVersion = form.version.trim() || '1.0.0'
-            const baseConfig =
-                form.ppConfig ??
-                form.project.ppConfig ??
-                buildPpConfigFromApiProject({
-                    name: configInternalName,
-                    show_name: trimmedName,
-                    app_id: trimmedAppId,
-                    url: trimmedUrl,
-                    version: nextVersion,
-                    icon: iconUrl,
-                })
-            const nextConfig = applyFormToPpConfig(baseConfig, {
-                name: configInternalName,
+            const trimmedDescription = form.description.trim()
+            const desktopPatch = {
+                iconTransform: form.iconTransform,
+                keepWindow: form.keepWindow,
+                singleton: form.singleton,
+                disableContextMenu: form.disableContextMenu,
+                windowMode: form.windowMode,
+                additionalBrowserArgs: form.additionalBrowserArgs.trim(),
+            }
+            // Autosave is silent (no GlobalLoading / no inline status).
+            await updateProjectApi(
+                {
+                    id,
+                    ...asAppConfigPatch({
+                        showName: trimmedName,
+                        appId: trimmedAppId,
+                        version: nextVersion,
+                        description: trimmedDescription,
+                        url: trimmedHtmlDir ? '' : trimmedUrl,
+                        sourceType: trimmedHtmlDir ? 'html' : 'url',
+                        htmlDir: trimmedHtmlDir,
+                        htmlEntry: trimmedHtmlDir
+                            ? form.htmlEntry.trim()
+                            : '',
+                        icon: iconUrl,
+                        iconSource: nextIconSource,
+                        iconRadius: form.iconRadius,
+                        userAgent: form.userAgent.trim(),
+                        proxyUrl: form.proxyUrl.trim(),
+                        devtools: form.devtools,
+                        window: {
+                            width: form.windowWidth,
+                            height: form.windowHeight,
+                            title: trimmedName,
+                        },
+                        desktop: desktopPatch,
+                        mobile: {
+                            safeArea: form.safeArea,
+                            orientation: form.orientation,
+                        },
+                    }),
+                },
+                { silent: true },
+            )
+            // Prefer cloud `/files/...` URL written by updateProjectApi when logged in.
+            const savedIcon =
+                useProjectStore.getState().getProjectById(id)?.icon || iconUrl
+            const savedSnapshotInput: FormSnapshotInput = {
                 showName: trimmedName,
                 url: trimmedUrl,
-                app_id: trimmedAppId,
+                htmlDir: trimmedHtmlDir,
+                htmlEntry: trimmedHtmlDir ? form.htmlEntry.trim() : '',
+                appId: trimmedAppId,
                 version: nextVersion,
-                icon: iconUrl,
+                description: trimmedDescription,
                 keepWindow: form.keepWindow,
                 singleton: form.singleton,
-            })
-            const trimmedDescription = form.description.trim()
-            await updateProjectApi({
-                id: projectId,
-                name: nextConfig.name,
-                show_name: trimmedName,
-                app_id: trimmedAppId,
-                version: nextVersion,
-                description: trimmedDescription,
-                url: trimmedUrl,
-                icon: iconUrl,
-                config: nextConfig,
-            })
-            setPpConfig(nextConfig)
-            updateProject(id, {
-                show_name: trimmedName,
-                url: trimmedUrl,
-                app_id: trimmedAppId,
-                version: nextVersion,
-                description: trimmedDescription,
-                icon: iconUrl,
+                devtools: form.devtools,
+                disableContextMenu: form.disableContextMenu,
+                windowMode: form.windowMode,
+                windowWidth: form.windowWidth,
+                windowHeight: form.windowHeight,
+                userAgent: form.userAgent,
+                proxyUrl: form.proxyUrl,
+                additionalBrowserArgs: form.additionalBrowserArgs,
+                icon: savedIcon,
                 iconSource: nextIconSource,
-                iconBorderRadius: form.iconBorderRadius,
+                iconRadius: form.iconRadius,
                 iconTransform: form.iconTransform,
-                ppConfig: nextConfig,
-            })
-            setIcon(iconUrl)
+                safeArea: form.safeArea,
+                orientation: form.orientation,
+            }
+            // Keep ref in sync before paint so coalesced/follow-up saves see CDN icon.
+            formValuesRef.current = {
+                ...formValuesRef.current,
+                icon: savedIcon,
+                iconSource: nextIconSource,
+            }
+            setIcon(savedIcon)
             setIconSource(nextIconSource)
-            lastSavedSnapshotRef.current = buildFormSnapshot({
-                show_name: trimmedName,
-                url: trimmedUrl,
-                app_id: trimmedAppId,
-                version: nextVersion,
-                description: trimmedDescription,
-                keepWindow: form.keepWindow,
-                singleton: form.singleton,
-                icon: iconUrl,
-                iconSource: nextIconSource,
-                iconBorderRadius: form.iconBorderRadius,
-                iconTransform: form.iconTransform,
-            })
+            lastSavedSnapshotRef.current = buildFormSnapshot(savedSnapshotInput)
             return true
         } catch (err) {
             setSaveStatus('error')
@@ -1385,11 +1776,9 @@ export function AppDetailPageClient() {
             return false
         } finally {
             savingRef.current = false
-            setSaving(false)
-            if (pendingSaveRef.current) {
-                pendingSaveRef.current = false
-                void saveProject()
-            }
+            // Drop coalesced flag; if the form is still dirty after setState,
+            // the autosave effect schedules a single follow-up (no double overlay).
+            pendingSaveRef.current = false
         }
     }
 
@@ -1427,17 +1816,29 @@ export function AppDetailPageClient() {
         }
 
         const snapshot = buildFormSnapshot({
-            show_name,
+            showName,
             url,
-            app_id,
+            htmlDir,
+            htmlEntry,
+            appId,
             version,
             description,
             keepWindow,
             singleton,
+            devtools,
+            disableContextMenu,
+            windowMode,
+            windowWidth,
+            windowHeight,
+            userAgent,
+            proxyUrl,
+            additionalBrowserArgs,
             icon,
             iconSource,
-            iconBorderRadius,
+            iconRadius,
             iconTransform,
+            safeArea,
+            orientation,
         })
         if (snapshot === lastSavedSnapshotRef.current) return
 
@@ -1445,35 +1846,37 @@ export function AppDetailPageClient() {
             void saveProject()
         }, AUTO_SAVE_DELAY_MS)
         return () => clearTimeout(timer)
-        // saveProject closes over latest refs; debounce on field changes only.
+        // Intentionally omit `project`: store upserts during save must not
+        // re-trigger autosave (that caused a second upload / "保存中…").
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [
-        show_name,
+        showName,
         url,
-        app_id,
+        htmlDir,
+        htmlEntry,
+        appId,
         version,
         description,
         keepWindow,
         singleton,
+        devtools,
+        disableContextMenu,
+        windowMode,
+        windowWidth,
+        windowHeight,
+        userAgent,
+        proxyUrl,
+        additionalBrowserArgs,
         icon,
         iconSource,
-        iconBorderRadius,
+        iconRadius,
         iconTransform,
-        project,
+        safeArea,
+        orientation,
         detailStatus,
     ])
 
     if (!hydrated || detailStatus === 'loading') {
-        return (
-            <PageShell>
-                <p className="py-12 text-center text-sm text-zinc-500 dark:text-zinc-400">
-                    {t.loadingDetail}
-                </p>
-            </PageShell>
-        )
-    }
-
-    if (isDeleting) {
         return (
             <PageShell>
                 <p className="py-12 text-center text-sm text-zinc-500 dark:text-zinc-400">
@@ -1537,6 +1940,29 @@ export function AppDetailPageClient() {
     }
 
     if (!project) {
+        // While deleting, keep the confirm dialog so only the button shows loading.
+        if (isDeleting || deleteConfirmOpen) {
+            return (
+                <PageShell>
+                    <MessageDialog
+                        open={deleteConfirmOpen || isDeleting}
+                        title={t.deleteProject}
+                        message={t.deleteProjectConfirm}
+                        cancelLabel={homeT.cancel}
+                        confirmLabel={
+                            isDeleting ? homeT.deleting : homeT.confirm
+                        }
+                        confirmDanger
+                        loading={isDeleting}
+                        onClose={() => {
+                            if (isDeleting) return
+                            setDeleteConfirmOpen(false)
+                        }}
+                        onConfirm={() => void confirmDeleteProject()}
+                    />
+                </PageShell>
+            )
+        }
         return <PageShell />
     }
 
@@ -1550,7 +1976,7 @@ export function AppDetailPageClient() {
             <AppDetailHeader
                 title={getSectionTitle()}
                 activeSection={activeSection}
-                mobileAriaLabel={t.mobileTab}
+                mobileAriaLabel={t.preview}
                 moreMenuLabels={{
                     publish: t.publish,
                     desktopConfig: t.desktopConfigTab,
@@ -1570,25 +1996,56 @@ export function AppDetailPageClient() {
                 onMoreMenuSelect={handleMoreMenuSelect}
                 onTitleClick={() => setActiveSection('basic')}
                 subtitle={
-                    <Link
-                        href="/"
-                        className="inline-flex items-center gap-1 font-medium text-zinc-700 transition-colors hover:text-zinc-950 dark:text-zinc-300 dark:hover:text-white"
-                    >
-                        <svg
-                            width="18"
-                            height="18"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2.25"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            aria-hidden
+                    <>
+                        <Link
+                            href="/"
+                            className="inline-flex items-center gap-1 font-medium text-zinc-700 transition-colors hover:text-zinc-950 dark:text-zinc-300 dark:hover:text-white"
                         >
-                            <path d="M15 6 9 12l6 6" />
-                        </svg>
-                        {t.backToHome}
-                    </Link>
+                            <svg
+                                width="18"
+                                height="18"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2.25"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                aria-hidden
+                            >
+                                <path d="M15 6 9 12l6 6" />
+                            </svg>
+                            {t.backToHome}
+                        </Link>
+                        <span aria-hidden className="text-zinc-400 dark:text-zinc-500">
+                            |
+                        </span>
+                        <span>{t.headerHint}</span>
+                        <a
+                            href="https://pacbao.com/"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex shrink-0 text-zinc-500 transition-colors hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-white"
+                            aria-label={t.docsAria}
+                        >
+                            <svg
+                                width="18"
+                                height="18"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="1.75"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                aria-hidden
+                            >
+                                <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+                                <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+                                <path d="M10 9H8" />
+                                <path d="M16 13H8" />
+                                <path d="M16 17H8" />
+                            </svg>
+                        </a>
+                    </>
                 }
             />
 
@@ -1613,34 +2070,96 @@ export function AppDetailPageClient() {
                                         *
                                     </span>
                                 </label>
-                                <input
-                                    id="app-name"
-                                    type="text"
-                                    value={show_name}
-                                    onChange={(e) => {
-                                        setShow_name(e.target.value)
-                                        if (errors.show_name) {
-                                            setErrors((prev) => ({
-                                                ...prev,
-                                                show_name: undefined,
-                                            }))
+                                <div className={formInputShellClass}>
+                                    <input
+                                        id="app-name"
+                                        type="text"
+                                        value={showName}
+                                        onChange={(e) => {
+                                            setShowName(e.target.value)
+                                            if (errors.showName) {
+                                                setErrors((prev) => ({
+                                                    ...prev,
+                                                    showName: undefined,
+                                                }))
+                                            }
+                                        }}
+                                        aria-invalid={Boolean(errors.showName)}
+                                        className={formInputInnerClass}
+                                        placeholder={t.appNamePlaceholder}
+                                        autoComplete="off"
+                                    />
+                                    <button
+                                        type="button"
+                                        className={formInputSuffixButtonClass()}
+                                        aria-label={
+                                            isAppPublic
+                                                ? t.appVisibilityPublic
+                                                : t.appVisibilityPrivate
                                         }
-                                    }}
-                                    aria-invalid={Boolean(errors.show_name)}
-                                    className={formInputClass}
-                                    placeholder={t.appNamePlaceholder}
-                                    autoComplete="off"
-                                />
-                                {errors.show_name ? (
+                                        title={
+                                            isAppPublic
+                                                ? t.appVisibilityPublic
+                                                : t.appVisibilityPrivate
+                                        }
+                                        aria-pressed={isAppPublic}
+                                        onClick={() =>
+                                            setIsAppPublic((prev) => !prev)
+                                        }
+                                    >
+                                        {isAppPublic ? (
+                                            <svg
+                                                className="h-5 w-5"
+                                                viewBox="0 0 24 24"
+                                                fill="none"
+                                                stroke="currentColor"
+                                                strokeWidth="1.75"
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                                aria-hidden
+                                            >
+                                                <rect
+                                                    x="3"
+                                                    y="11"
+                                                    width="18"
+                                                    height="11"
+                                                    rx="2"
+                                                />
+                                                <path d="M7 11V7a5 5 0 0 1 9.9-1" />
+                                            </svg>
+                                        ) : (
+                                            <svg
+                                                className="h-5 w-5"
+                                                viewBox="0 0 24 24"
+                                                fill="none"
+                                                stroke="currentColor"
+                                                strokeWidth="1.75"
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                                aria-hidden
+                                            >
+                                                <rect
+                                                    x="3"
+                                                    y="11"
+                                                    width="18"
+                                                    height="11"
+                                                    rx="2"
+                                                />
+                                                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                                            </svg>
+                                        )}
+                                    </button>
+                                </div>
+                                {errors.showName ? (
                                     <p className={formErrorClass} role="alert">
-                                        {errors.show_name}
+                                        {errors.showName}
                                     </p>
                                 ) : null}
                             </div>
 
                             <div className="flex flex-col gap-2">
                                 <label
-                                    htmlFor="website-url"
+                                    htmlFor={htmlDir ? undefined : 'website-url'}
                                     className={formLabelClass}
                                 >
                                     {t.websiteUrlLabel}
@@ -1651,25 +2170,101 @@ export function AppDetailPageClient() {
                                         *
                                     </span>
                                 </label>
-                                <input
-                                    id="website-url"
-                                    type="url"
-                                    inputMode="url"
-                                    value={url}
-                                    onChange={(e) => {
-                                        setUrl(e.target.value)
-                                        if (errors.url) {
-                                            setErrors((prev) => ({
-                                                ...prev,
-                                                url: undefined,
-                                            }))
+                                <div className={formInputShellClass}>
+                                    {htmlDir ? (
+                                        <FormSingleSelect
+                                            embedded
+                                            aria-label={t.htmlEntryAria}
+                                            value={htmlEntry}
+                                            options={htmlEntries.map((item) => ({
+                                                value: item.name,
+                                                label: htmlEntryOptionLabel(
+                                                    item.name,
+                                                    item.sizeBytes,
+                                                ),
+                                            }))}
+                                            onChange={(next) => {
+                                                setHtmlEntry(next)
+                                                if (errors.url) {
+                                                    setErrors((prev) => ({
+                                                        ...prev,
+                                                        url: undefined,
+                                                    }))
+                                                }
+                                            }}
+                                        />
+                                    ) : (
+                                        <input
+                                            id="website-url"
+                                            type="url"
+                                            inputMode="url"
+                                            value={url}
+                                            onChange={(e) => {
+                                                setUrl(e.target.value)
+                                                if (errors.url) {
+                                                    setErrors((prev) => ({
+                                                        ...prev,
+                                                        url: undefined,
+                                                    }))
+                                                }
+                                            }}
+                                            aria-invalid={Boolean(errors.url)}
+                                            className={formInputInnerClass}
+                                            placeholder={t.websiteUrlPlaceholder}
+                                            autoComplete="url"
+                                        />
+                                    )}
+                                    <button
+                                        type="button"
+                                        className={formInputSuffixButtonClass()}
+                                        aria-label={
+                                            htmlDir
+                                                ? t.htmlFolderClearAria
+                                                : t.htmlFolderAria
                                         }
-                                    }}
-                                    aria-invalid={Boolean(errors.url)}
-                                    className={formInputClass}
-                                    placeholder={t.websiteUrlPlaceholder}
-                                    autoComplete="url"
-                                />
+                                        title={
+                                            htmlDir
+                                                ? t.htmlFolderClearTitle
+                                                : t.htmlFolderTitle
+                                        }
+                                        disabled={!htmlDir && !isTauriDesktop}
+                                        onClick={() => {
+                                            if (htmlDir) {
+                                                handleClearHtmlFolder()
+                                                return
+                                            }
+                                            void handlePickHtmlFolder()
+                                        }}
+                                    >
+                                        {htmlDir ? (
+                                            <svg
+                                                className="h-5 w-5"
+                                                viewBox="0 0 24 24"
+                                                fill="none"
+                                                stroke="currentColor"
+                                                strokeWidth="1.75"
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                                aria-hidden
+                                            >
+                                                <path d="M18 6 6 18M6 6l12 12" />
+                                            </svg>
+                                        ) : (
+                                            <svg
+                                                className="h-5 w-5"
+                                                viewBox="0 0 24 24"
+                                                fill="none"
+                                                stroke="currentColor"
+                                                strokeWidth="1.75"
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                                aria-hidden
+                                            >
+                                                <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
+                                            </svg>
+                                        )}
+                                    </button>
+                                </div>
                                 {errors.url ? (
                                     <p className={formErrorClass} role="alert">
                                         {errors.url}
@@ -1690,27 +2285,86 @@ export function AppDetailPageClient() {
                                         *
                                     </span>
                                 </label>
-                                <input
-                                    id="app-id"
-                                    type="text"
-                                    value={app_id}
-                                    onChange={(e) => {
-                                        setApp_id(e.target.value)
-                                        if (errors.app_id) {
-                                            setErrors((prev) => ({
-                                                ...prev,
-                                                app_id: undefined,
-                                            }))
+                                <div className={formInputShellClass}>
+                                    <input
+                                        id="app-id"
+                                        type="text"
+                                        value={appId}
+                                        onChange={(e) => {
+                                            setAppId(e.target.value)
+                                            if (errors.appId) {
+                                                setErrors((prev) => ({
+                                                    ...prev,
+                                                    appId: undefined,
+                                                }))
+                                            }
+                                        }}
+                                        aria-invalid={Boolean(errors.appId)}
+                                        className={formInputInnerClass}
+                                        placeholder={t.appIdPlaceholder}
+                                        autoComplete="off"
+                                    />
+                                    <button
+                                        type="button"
+                                        className={formInputSuffixButtonClass()}
+                                        aria-label={
+                                            isCompanyOwner
+                                                ? t.appOwnerCompany
+                                                : t.appOwnerPersonal
                                         }
-                                    }}
-                                    aria-invalid={Boolean(errors.app_id)}
-                                    className={formInputClass}
-                                    placeholder={t.appIdPlaceholder}
-                                    autoComplete="off"
-                                />
-                                {errors.app_id ? (
+                                        title={
+                                            isCompanyOwner
+                                                ? t.appOwnerCompany
+                                                : t.appOwnerPersonal
+                                        }
+                                        aria-pressed={isCompanyOwner}
+                                        onClick={() =>
+                                            setIsCompanyOwner((prev) => !prev)
+                                        }
+                                    >
+                                        {isCompanyOwner ? (
+                                            <svg
+                                                className="h-5 w-5"
+                                                viewBox="0 0 24 24"
+                                                fill="none"
+                                                stroke="currentColor"
+                                                strokeWidth="1.75"
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                                aria-hidden
+                                            >
+                                                <path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z" />
+                                                <path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2" />
+                                                <path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2" />
+                                                <path d="M10 6h4" />
+                                                <path d="M10 10h4" />
+                                                <path d="M10 14h4" />
+                                                <path d="M10 18h4" />
+                                            </svg>
+                                        ) : (
+                                            <svg
+                                                className="h-5 w-5"
+                                                viewBox="0 0 24 24"
+                                                fill="none"
+                                                stroke="currentColor"
+                                                strokeWidth="1.75"
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                                aria-hidden
+                                            >
+                                                <circle
+                                                    cx="12"
+                                                    cy="8"
+                                                    r="4"
+                                                />
+                                                <path d="M4 20a8 8 0 0 1 16 0" />
+                                            </svg>
+                                        )}
+                                    </button>
+                                </div>
+                                {errors.appId ? (
                                     <p className={formErrorClass} role="alert">
-                                        {errors.app_id}
+                                        {errors.appId}
                                     </p>
                                 ) : null}
                             </div>
@@ -1728,24 +2382,50 @@ export function AppDetailPageClient() {
                                         *
                                     </span>
                                 </label>
-                                <input
-                                    id="app-version"
-                                    type="text"
-                                    value={version}
-                                    onChange={(e) => {
-                                        setVersion(e.target.value)
-                                        if (errors.version) {
-                                            setErrors((prev) => ({
-                                                ...prev,
-                                                version: undefined,
-                                            }))
+                                <div className={formInputShellClass}>
+                                    <input
+                                        id="app-version"
+                                        type="text"
+                                        value={version}
+                                        onChange={(e) => {
+                                            setVersion(e.target.value)
+                                            if (errors.version) {
+                                                setErrors((prev) => ({
+                                                    ...prev,
+                                                    version: undefined,
+                                                }))
+                                            }
+                                        }}
+                                        aria-invalid={Boolean(errors.version)}
+                                        className={formInputInnerClass}
+                                        placeholder={t.versionPlaceholder}
+                                        autoComplete="off"
+                                    />
+                                    <button
+                                        type="button"
+                                        className={formInputSuffixButtonClass()}
+                                        aria-label={t.releaseHistory}
+                                        title={t.releaseHistory}
+                                        onClick={() =>
+                                            setActiveSection('release-history')
                                         }
-                                    }}
-                                    aria-invalid={Boolean(errors.version)}
-                                    className={formInputClass}
-                                    placeholder={t.versionPlaceholder}
-                                    autoComplete="off"
-                                />
+                                    >
+                                        <svg
+                                            className="h-5 w-5"
+                                            viewBox="0 0 24 24"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            strokeWidth="1.75"
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                            aria-hidden
+                                        >
+                                            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                                            <path d="M3 3v5h5" />
+                                            <path d="M12 7v5l4 2" />
+                                        </svg>
+                                    </button>
+                                </div>
                                 {errors.version ? (
                                     <p className={formErrorClass} role="alert">
                                         {errors.version}
@@ -1758,14 +2438,13 @@ export function AppDetailPageClient() {
                                     {t.iconLabel}
                                 </span>
                                 <div
-                                    className={`${formInputClass} flex h-auto min-h-[5.5rem] flex-col gap-3 py-3 sm:flex-row sm:items-center`}
+                                    className={`${formInputClass} flex h-auto min-h-[5.5rem] flex-nowrap items-center gap-3 py-3`}
                                 >
                                     <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg">
                                         <img
                                             src={
-                                                icon
-                                                    ? toIconSrc(icon)
-                                                    : APP_ICON_PLACEHOLDER_SRC
+                                                iconDisplaySrc ||
+                                                APP_ICON_PLACEHOLDER_SRC
                                             }
                                             alt=""
                                             className="h-full w-full object-cover"
@@ -1780,10 +2459,10 @@ export function AppDetailPageClient() {
                                             className="sr-only"
                                             onChange={handleIconChange}
                                         />
-                                        <div className="flex flex-wrap gap-2">
+                                        <div className="flex flex-nowrap gap-2">
                                             <button
                                                 type="button"
-                                                className="flex h-9 items-center justify-center rounded-lg border border-zinc-200 px-3 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                                                className="flex h-9 shrink-0 items-center justify-center rounded-lg border border-zinc-200 px-3 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
                                                 onClick={() =>
                                                     iconInputRef.current?.click()
                                                 }
@@ -1793,16 +2472,7 @@ export function AppDetailPageClient() {
                                             {icon ? (
                                                 <button
                                                     type="button"
-                                                    className="flex h-9 items-center justify-center rounded-lg border border-zinc-200 px-3 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
-                                                    onClick={openIconEditor}
-                                                >
-                                                    {t.iconEdit}
-                                                </button>
-                                            ) : null}
-                                            {icon ? (
-                                                <button
-                                                    type="button"
-                                                    className="flex h-9 items-center justify-center rounded-lg border border-zinc-200 px-3 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                                                    className="flex h-9 shrink-0 items-center justify-center rounded-lg border border-zinc-200 px-3 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
                                                     onClick={handleIconRemove}
                                                 >
                                                     {t.iconRemove}
@@ -1954,11 +2624,11 @@ export function AppDetailPageClient() {
                             </div>
                         </div>
 
-                        <div className="grid grid-cols-1 gap-5">
+                        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                             <div className="flex flex-col gap-2">
                                 <label
                                     htmlFor="user-agent"
-                                    className={formLabelClass}
+                                    className={`${formLabelClass} opacity-60`}
                                 >
                                     {t.userAgentLabel}
                                 </label>
@@ -1973,13 +2643,15 @@ export function AppDetailPageClient() {
                                     placeholder={t.userAgentPlaceholder}
                                     autoComplete="off"
                                     spellCheck={false}
+                                    disabled
+                                    title={t.featureComingSoon}
                                 />
                             </div>
 
                             <div className="flex flex-col gap-2">
                                 <label
                                     htmlFor="proxy-url"
-                                    className={formLabelClass}
+                                    className={`${formLabelClass} opacity-60`}
                                 >
                                     {t.proxyUrlLabel}
                                 </label>
@@ -1994,18 +2666,66 @@ export function AppDetailPageClient() {
                                     placeholder={t.proxyUrlPlaceholder}
                                     autoComplete="off"
                                     spellCheck={false}
+                                    disabled
+                                    title={t.featureComingSoon}
                                 />
                             </div>
                         </div>
 
-                        {saving ? (
-                            <p
-                                className="text-center text-sm text-zinc-500 dark:text-zinc-400"
-                                role="status"
-                            >
-                                {t.saving}
-                            </p>
-                        ) : null}
+                        <div className="flex flex-col gap-2">
+                            <div className={formLabelClass}>
+                                {t.desktopFeaturesTitle}
+                            </div>
+                            <div className="grid grid-cols-2 gap-x-4 gap-y-1 md:grid-cols-4">
+                                {(
+                                    [
+                                        {
+                                            id: 'keep-window',
+                                            label: t.keepWindowLabel,
+                                            checked: keepWindow,
+                                            onChange: setKeepWindow,
+                                        },
+                                        {
+                                            id: 'singleton-mode',
+                                            label: t.singletonModeLabel,
+                                            checked: singleton,
+                                            onChange: setSingleton,
+                                        },
+                                        {
+                                            id: 'debug-dev',
+                                            label: t.phonePermDebugDev,
+                                            checked: devtools,
+                                            onChange: setDevtools,
+                                        },
+                                        {
+                                            id: 'disable-context-menu',
+                                            label: t.desktopFeatureDisableContextMenu,
+                                            checked: disableContextMenu,
+                                            onChange: setDisableContextMenu,
+                                        },
+                                    ] as const
+                                ).map((item) => (
+                                    <label
+                                        key={item.id}
+                                        htmlFor={item.id}
+                                        className="flex cursor-pointer items-center gap-2.5 rounded-xl px-2 py-2.5 hover:bg-zinc-50 dark:hover:bg-zinc-800/60"
+                                    >
+                                        <input
+                                            id={item.id}
+                                            type="checkbox"
+                                            className={formCheckboxClass}
+                                            checked={item.checked}
+                                            onChange={(e) =>
+                                                item.onChange(e.target.checked)
+                                            }
+                                        />
+                                        <span className="min-w-0 text-sm text-zinc-800 dark:text-zinc-200">
+                                            {item.label}
+                                        </span>
+                                    </label>
+                                ))}
+                            </div>
+                        </div>
 
                         {saveStatus === 'error' && saveError ? (
                             <p
@@ -2027,13 +2747,27 @@ export function AppDetailPageClient() {
                         labels={desktopConfigLabels(t)}
                         additionalBrowserArgs={additionalBrowserArgs}
                         onAdditionalBrowserArgsChange={setAdditionalBrowserArgs}
+                        disabled
+                        disabledTitle={t.featureComingSoon}
                     />
                 ) : activeSection === 'phone-config' ? (
-                    <PhoneConfigSection labels={phoneConfigLabels(t)} />
+                    <PhoneConfigSection
+                        labels={phoneConfigLabels(t)}
+                        safeArea={safeArea}
+                        orientation={orientation}
+                        onSafeAreaChange={setSafeArea}
+                        onOrientationChange={setOrientation}
+                        disabled
+                        disabledTitle={t.featureComingSoon}
+                    />
                 ) : activeSection === 'script-editor' ? (
-                    <ScriptEditorSection />
+                    <ScriptEditorSection disabled />
                 ) : activeSection === 'startup-config' ? (
-                    <StartupConfigSection labels={startupConfigLabels(t)} />
+                    <StartupConfigSection
+                        labels={startupConfigLabels(t)}
+                        disabled
+                        disabledTitle={t.featureComingSoon}
+                    />
                 ) : (
                     <p className="text-sm leading-relaxed text-zinc-600 sm:text-base dark:text-zinc-400">
                         {getSectionPlaceholder()}
@@ -2051,31 +2785,33 @@ export function AppDetailPageClient() {
                 mode={publishMode}
                 labels={
                     publishMode === 'mobile'
-                        ? mobilePublishDialogLabels(t)
-                        : publishDialogLabels(t)
+                        ? mobilePublishDialogLabels(
+                              t,
+                              packEnabled,
+                              Boolean(htmlDir.trim()),
+                          )
+                        : publishDialogLabels(
+                              t,
+                              packEnabled,
+                              Boolean(htmlDir.trim()),
+                          )
                 }
                 initialValues={
                     publishMode === 'mobile'
-                        ? ppConfig
-                            ? {
-                                  ...mobilePublishInitialValuesFromPpConfig(
-                                      ppConfig
-                                  ),
-                                  method: '',
-                              }
-                            : project.ppConfig
-                            ? {
-                                  ...mobilePublishInitialValuesFromPpConfig(
-                                      project.ppConfig
-                                  ),
-                                  method: '',
-                              }
-                            : undefined
-                        : ppConfig
-                        ? publishInitialValuesFromPpConfig(ppConfig)
-                        : project.ppConfig
-                        ? publishInitialValuesFromPpConfig(project.ppConfig)
-                        : undefined
+                        ? {
+                              method: '',
+                              platforms: [
+                                  ...DEFAULT_MOBILE_PUBLISH_DIALOG_PLATFORMS,
+                              ],
+                              debug: false,
+                              description: description.trim(),
+                          }
+                        : {
+                              method: PUBLISH_METHOD_LOCAL,
+                              platforms: [...DEFAULT_PUBLISH_DIALOG_PLATFORMS],
+                              debug: false,
+                              description: description.trim(),
+                          }
                 }
                 submitting={publishing}
                 submitError={publishError}
@@ -2092,7 +2828,7 @@ export function AppDetailPageClient() {
                 title={t.deleteProject}
                 message={t.deleteProjectConfirm}
                 cancelLabel={homeT.cancel}
-                confirmLabel={homeT.confirm}
+                confirmLabel={isDeleting ? homeT.deleting : homeT.confirm}
                 confirmDanger
                 loading={isDeleting}
                 onClose={() => {
@@ -2113,6 +2849,7 @@ export function AppDetailPageClient() {
             <AppIconEditor
                 open={iconEditorOpen}
                 source={editorSource}
+                appId={id}
                 initialTransform={
                     iconSource && editorSource === iconSource
                         ? iconTransform
@@ -2120,7 +2857,7 @@ export function AppDetailPageClient() {
                 }
                 initialBorderRadius={
                     iconSource && editorSource === iconSource
-                        ? iconBorderRadius
+                        ? iconRadius
                         : undefined
                 }
                 labels={{

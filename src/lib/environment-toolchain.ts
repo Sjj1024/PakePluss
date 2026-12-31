@@ -6,7 +6,6 @@ export const ENVIRONMENT_TOOLCHAIN = [
     { key: 'java', version: 'v1.8.0' },
     { key: 'python', version: 'v3.10.0' },
     { key: 'cpp', version: 'v11.0.0' },
-    { key: 'web', version: 'web10' },
 ] as const
 
 export type EnvironmentToolchainKey =

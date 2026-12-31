@@ -25,12 +25,31 @@ export const koAccountStrings = {
 
     profileLoading: '계정 정보를 불러오는 중…',
     logout: '로그아웃',
+    logoutConfirmTitle: '로그아웃',
+    logoutConfirmMessage:
+        '로그아웃하면 로컬 프로젝트가 모두 삭제됩니다. 계속할까요?',
+    cancel: '취소',
+    confirm: '확인',
     labelNickname: '닉네임',
+    nicknameEditHint: '더블 클릭하여 수정, Enter로 저장',
+    nicknameSaving: '저장 중…',
+    nicknameSaveSuccess: '닉네임이 업데이트되었습니다',
+    nicknameEmpty: '닉네임을 입력하세요',
+    nicknameSaveFailed: '닉네임 저장에 실패했습니다. 잠시 후 다시 시도하세요.',
     labelEmail: '이메일',
+    emailCopyHint: '클릭하여 이메일 복사',
+    emailCopied: '이메일을 복사했습니다',
+    emailCopyFailed: '복사에 실패했습니다. 잠시 후 다시 시도해 주세요.',
     labelRole: '역할',
     labelStatus: '상태',
     labelPoints: '포인트',
     labelCreatedAt: '가입일',
+    labelGoogleBind: 'Google',
+    labelGithubBind: 'GitHub',
+    bindStatusBound: '연동됨',
+    bindStatusUnbound: '미연동',
+    bindActionBind: '연동하기',
+    bindActionUnbind: '연동 해제',
 
     environmentDescDesktop:
         '현재 데스크톱 클라이언트의 런타임 및 API 연결 정보입니다.',
@@ -38,7 +57,6 @@ export const koAccountStrings = {
     labelRuntime: '런타임',
     runtimeDesktop: 'Tauri 2 데스크톱 클라이언트',
     runtimeWeb: '웹 브라우저',
-    labelApiUrl: 'API 주소',
     labelAppVersion: '앱 버전',
     labelRust: 'rust',
     labelNode: 'node',
@@ -46,7 +64,6 @@ export const koAccountStrings = {
     labelJava: 'java',
     labelPython: 'python',
     labelCpp: 'c++',
-    labelWeb: 'web',
     labelWebStore: 'WebStore',
 
     phoneApiPlaceholderDesc:
@@ -57,13 +74,15 @@ export const koAccountStrings = {
     tauriApiPlaceholderBody:
         '데스크톱에서 디버깅·관리할 수 있도록 더 많은 TauriApi 설정을 지원할 예정입니다.',
 
-    aboutDescription:
-        'PacBao — 웹 앱을 크로스 플랫폼 데스크톱·모바일로 빠르게 패키징합니다.',
     aboutBody:
-        'PacBao는 Tauri 2와 Next.js를 기반으로 웹 프로젝트를 Windows, macOS, Linux 데스크톱 및 모바일 설치 패키지로 빠르게 빌드할 수 있게 돕습니다.',
-    aboutDesktopBadge: '데스크톱 클라이언트에서 실행 중',
-    aboutOpenSourcePrefix: '오픈소스입니다. 자세한 내용은',
-    aboutOpenSourceSuffix: '에서 확인하세요.',
+        'PacBao는 웹사이트를 Windows, macOS, Linux 데스크톱과 Android / iOS 앱으로 빠르게 패키징하는 오픈소스 도구입니다. 한 번 설정한 뒤 필요한 설치 패키지를 내보내며, 시험 및 내부 배포에 적합합니다.',
+    aboutLinkWebsite: '공식 사이트',
+    aboutLinkTutorial: '사용 가이드',
+    aboutLinkOpenSource: '오픈소스',
+    aboutFollowUs: '팔로우',
+    aboutSponsorTitle: '후원하기',
+    aboutSponsorBody:
+        'PacBao는 오픈소스입니다. 멀티 플랫폼 패키징, 호환성, 문서에 지속적으로 투자하고 있습니다. 도움이 되었다면 저장소나 공식 채널로 후원 방법을 문의해 주세요. 유지보수와 새 기능 개발에 큰 힘이 됩니다.',
 
     authLoginTitle: '로그인',
     authRegisterTitle: '가입',
@@ -80,6 +99,8 @@ export const koAccountStrings = {
     passwordLabel: '비밀번호',
     emailPlaceholder: 'you@example.com',
     passwordPlaceholder: '••••••••',
+    showPassword: '비밀번호 보기',
+    hidePassword: '비밀번호 숨기기',
     forgotPassword: '비밀번호를 잊으셨나요?',
     loginSubmit: '로그인',
     loginSubmitting: '로그인 중…',
@@ -99,4 +120,5 @@ export const koAccountStrings = {
     errLoginFailed: '로그인에 실패했습니다. 잠시 후 다시 시도하세요.',
     errRegisterFailed: '가입에 실패했습니다. 잠시 후 다시 시도하세요.',
     errEmailRegistered: '이미 등록된 이메일입니다. 로그인하세요.',
+    authFeatureDisabled: '기능이 아직 열리지 않았습니다. 잠시 후 다시 시도하세요.',
 } satisfies AccountStrings

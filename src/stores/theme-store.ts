@@ -5,7 +5,7 @@ import { createJSONStorage, persist } from 'zustand/middleware'
 
 export type ColorScheme = 'light' | 'dark'
 
-const PERSIST_KEY = 'pakeplus-theme'
+const PERSIST_KEY = 'pacbao-theme'
 
 type ThemeState = {
     colorScheme: ColorScheme
@@ -32,8 +32,8 @@ export const useThemeStore = create<ThemeState>()(
             storage: createJSONStorage(() => localStorage),
             partialize: (s) => ({ colorScheme: s.colorScheme }),
             version: 0,
-        }
-    )
+        },
+    ),
 )
 
 export const THEME_STORAGE_KEY = PERSIST_KEY

@@ -121,13 +121,6 @@ export function headerIconButtonClass(active?: boolean) {
     ].join(' ')
 }
 
-function headerAvatarButtonClass() {
-    return [
-        'flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border transition-colors',
-        'border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:bg-zinc-100 hover:text-zinc-900 dark:border-zinc-700/80 dark:bg-zinc-900/60 dark:text-zinc-400 dark:hover:border-zinc-600 dark:hover:bg-zinc-800 dark:hover:text-zinc-200',
-    ].join(' ')
-}
-
 /** Display order matches the language menu design reference. */
 const LOCALE_MENU_ORDER: readonly HomeLocale[] = [
     'en',
@@ -138,35 +131,20 @@ const LOCALE_MENU_ORDER: readonly HomeLocale[] = [
 ]
 
 function UserAccountButton({
-    user,
     label,
     onClick,
 }: {
-    user: AuthUser
     label: string
     onClick: () => void
 }) {
-    const [imgFailed, setImgFailed] = useState(false)
-    const avatarUrl = user.avatar?.trim()
-    const showImage = Boolean(avatarUrl) && !imgFailed
-
     return (
         <button
             type="button"
-            className={headerAvatarButtonClass()}
+            className={headerIconButtonClass(false)}
             aria-label={label}
             onClick={onClick}
         >
-            {showImage ? (
-                <img
-                    src={avatarUrl}
-                    alt=""
-                    className="h-full w-full object-cover"
-                    onError={() => setImgFailed(true)}
-                />
-            ) : (
-                <IconUser className="h-5 w-5" />
-            )}
+            <IconUser className="h-5 w-5" />
         </button>
     )
 }
@@ -308,7 +286,6 @@ export function HeaderActions({
             />
             {authUser ? (
                 <UserAccountButton
-                    user={authUser}
                     label={`${t.userMenuAria}：${getAuthDisplayName(authUser)}`}
                     onClick={onSettingsClick}
                 />

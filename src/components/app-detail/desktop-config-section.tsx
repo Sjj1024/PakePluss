@@ -2,21 +2,20 @@
 
 import { useState } from 'react'
 import {
+    formCheckboxClass,
     formInputClass,
     formLabelClass,
 } from '@/components/app-detail/form-field-styles'
 
 export const DESKTOP_FEATURE_KEYS = [
-    'keepWindow',
-    'singleton',
-    'disableContextMenu',
     'allowCors',
     'bootAutoStart',
+    'tauriApi',
 ] as const
 
 export type DesktopFeatureKey = (typeof DESKTOP_FEATURE_KEYS)[number]
 
-/** Window option keys; default checked state matches common Tauri defaults. */
+/** Window option keys; default checked state matches shared `window` defaults. */
 export const DESKTOP_WINDOW_OPTION_KEYS = [
     'dragDropEnabled',
     'center',
@@ -37,9 +36,7 @@ export const DESKTOP_WINDOW_OPTION_KEYS = [
     'minimizable',
     'acceptFirstMouse',
     'hiddenTitle',
-    'tauriApi',
     'zoomHotkeysEnabled',
-    'backgroundThrottling',
     'javascriptDisabled',
     'incognito',
 ] as const
@@ -60,6 +57,9 @@ type DesktopConfigSectionProps = {
     labels: DesktopConfigLabels
     additionalBrowserArgs: string
     onAdditionalBrowserArgsChange: (value: string) => void
+    /** When true, checkboxes and inputs cannot be changed. */
+    disabled?: boolean
+    disabledTitle?: string
 }
 
 const cardClass =
@@ -68,15 +68,10 @@ const cardClass =
 const cardTitleClass =
     'text-base font-semibold tracking-tight text-zinc-900 dark:text-white'
 
-const checkboxClass =
-    'h-4 w-4 shrink-0 rounded border-zinc-300 text-blue-600 focus:ring-blue-500/30 dark:border-zinc-600'
-
 const DEFAULT_FEATURES: Record<DesktopFeatureKey, boolean> = {
-    keepWindow: true,
-    singleton: true,
-    disableContextMenu: false,
     allowCors: false,
     bootAutoStart: false,
+    tauriApi: true,
 }
 
 const DEFAULT_WINDOW_OPTIONS: Record<DesktopWindowOptionKey, boolean> = {
@@ -87,7 +82,7 @@ const DEFAULT_WINDOW_OPTIONS: Record<DesktopWindowOptionKey, boolean> = {
     fullscreen: false,
     focus: true,
     transparent: false,
-    maximized: true,
+    maximized: false,
     visible: true,
     decorations: true,
     alwaysOnTop: false,
@@ -99,9 +94,7 @@ const DEFAULT_WINDOW_OPTIONS: Record<DesktopWindowOptionKey, boolean> = {
     minimizable: true,
     acceptFirstMouse: false,
     hiddenTitle: false,
-    tauriApi: true,
     zoomHotkeysEnabled: false,
-    backgroundThrottling: false,
     javascriptDisabled: false,
     incognito: false,
 }
@@ -111,22 +104,32 @@ function CheckboxRow({
     label,
     checked,
     onChange,
+    disabled,
+    disabledTitle,
 }: {
     id: string
     label: string
     checked: boolean
     onChange: (next: boolean) => void
+    disabled?: boolean
+    disabledTitle?: string
 }) {
     return (
         <label
             htmlFor={id}
-            className="flex cursor-pointer items-center gap-2.5 rounded-xl px-2 py-2.5 hover:bg-zinc-50 dark:hover:bg-zinc-800/60"
+            title={disabled ? disabledTitle : undefined}
+            className={`flex items-center gap-2.5 rounded-xl px-2 py-2.5 ${
+                disabled
+                    ? 'cursor-not-allowed opacity-60'
+                    : 'cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800/60'
+            }`}
         >
             <input
                 id={id}
                 type="checkbox"
-                className={checkboxClass}
+                className={formCheckboxClass}
                 checked={checked}
+                disabled={disabled}
                 onChange={(e) => onChange(e.target.checked)}
             />
             <span className="min-w-0 text-sm text-zinc-800 dark:text-zinc-200">
@@ -142,15 +145,19 @@ export function DesktopConfigSection({
     labels,
     additionalBrowserArgs,
     onAdditionalBrowserArgsChange,
+    disabled = false,
+    disabledTitle,
 }: DesktopConfigSectionProps) {
     const [features, setFeatures] = useState(DEFAULT_FEATURES)
     const [windowOptions, setWindowOptions] = useState(DEFAULT_WINDOW_OPTIONS)
 
     function setFeature(key: DesktopFeatureKey, next: boolean) {
+        if (disabled) return
         setFeatures((prev) => ({ ...prev, [key]: next }))
     }
 
     function setWindowOption(key: DesktopWindowOptionKey, next: boolean) {
+        if (disabled) return
         setWindowOptions((prev) => ({ ...prev, [key]: next }))
     }
 
@@ -170,6 +177,8 @@ export function DesktopConfigSection({
                             id={`desktop-feature-${key}`}
                             label={labels.features[key]}
                             checked={features[key]}
+                            disabled={disabled}
+                            disabledTitle={disabledTitle}
                             onChange={(next) => setFeature(key, next)}
                         />
                     ))}
@@ -193,6 +202,8 @@ export function DesktopConfigSection({
                             id={`desktop-window-${key}`}
                             label={labels.windowOptions[key]}
                             checked={windowOptions[key]}
+                            disabled={disabled}
+                            disabledTitle={disabledTitle}
                             onChange={(next) => setWindowOption(key, next)}
                         />
                     ))}
@@ -203,7 +214,7 @@ export function DesktopConfigSection({
                 <div className="flex flex-col gap-2">
                     <label
                         htmlFor="additional-browser-args"
-                        className={formLabelClass}
+                        className={`${formLabelClass}${disabled ? ' opacity-60' : ''}`}
                     >
                         {labels.additionalBrowserArgsLabel}
                     </label>
@@ -218,6 +229,8 @@ export function DesktopConfigSection({
                         placeholder={labels.additionalBrowserArgsPlaceholder}
                         autoComplete="off"
                         spellCheck={false}
+                        disabled={disabled}
+                        title={disabled ? disabledTitle : undefined}
                     />
                 </div>
             </section>

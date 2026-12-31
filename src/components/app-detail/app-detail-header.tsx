@@ -331,6 +331,7 @@ export function AppDetailHeader({
                                         activeSection === 'mobile',
                                     )}
                                     aria-label={mobileAriaLabel}
+                                    title={mobileAriaLabel}
                                     aria-current={
                                         activeSection === 'mobile'
                                             ? 'page'
@@ -371,6 +372,7 @@ export function AppDetailHeader({
                             activeSection === 'mobile',
                         )}
                         aria-label={mobileAriaLabel}
+                        title={mobileAriaLabel}
                         aria-current={
                             activeSection === 'mobile' ? 'page' : undefined
                         }

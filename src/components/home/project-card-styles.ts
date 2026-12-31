@@ -10,4 +10,4 @@ export const projectCardTitleClass =
     'shrink-0 truncate text-base font-semibold text-zinc-900 sm:text-lg dark:text-white'
 
 export const projectCardDescClass =
-    'line-clamp-2 shrink-0 text-sm leading-tight text-zinc-600 dark:text-zinc-400'
+    'line-clamp-2 shrink-0 text-xs leading-tight text-zinc-600 dark:text-zinc-400'

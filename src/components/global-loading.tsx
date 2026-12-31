@@ -2,22 +2,51 @@
 
 import { HOME_STRINGS } from '@/locales/home'
 import { selectLocale, useLocaleStore } from '@/stores/locale-store'
-import { selectIsGlobalLoading, useLoadingStore } from '@/stores/loading-store'
+import {
+    selectGlobalLoadingKind,
+    selectIsGlobalLoading,
+    useLoadingStore,
+    type GlobalLoadingKind,
+} from '@/stores/loading-store'
 import {
     selectPacking,
     selectPackMessage,
     usePackStore,
 } from '@/stores/pack-store'
 
+function labelForKind(
+    kind: GlobalLoadingKind,
+    strings: (typeof HOME_STRINGS)[keyof typeof HOME_STRINGS],
+): string {
+    switch (kind) {
+        case 'packing':
+            return strings.packing
+        case 'saving':
+            return strings.saving
+        case 'creating':
+            return strings.creating
+        case 'deleting':
+            return strings.deleting
+        case 'syncing':
+            return strings.syncing
+        default:
+            return strings.loadingProjects
+    }
+}
+
 export function GlobalLoading() {
     const loading = useLoadingStore(selectIsGlobalLoading)
+    const kind = useLoadingStore(selectGlobalLoadingKind)
     const packing = usePackStore(selectPacking)
     const packMessage = usePackStore(selectPackMessage)
     const locale = useLocaleStore(selectLocale)
+    const strings = HOME_STRINGS[locale]
     const label =
-        packing && packMessage
+        packing && packMessage.trim()
             ? packMessage
-            : HOME_STRINGS[locale].loadingProjects
+            : packing
+              ? strings.packing
+              : labelForKind(kind, strings)
 
     if (!loading && !packing) return null
 

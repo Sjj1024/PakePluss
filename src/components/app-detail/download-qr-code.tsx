@@ -3,24 +3,30 @@
 type DownloadQrCodeProps = {
     url: string
     label: string
+    size?: number
     className?: string
 }
 
-function qrImageSrc(url: string) {
-    return `https://api.qrserver.com/v1/create-qr-code/?size=72x72&margin=1&data=${encodeURIComponent(url)}`
+function qrImageSrc(url: string, size: number) {
+    return `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&margin=1&data=${encodeURIComponent(url)}`
 }
 
-export function DownloadQrCode({ url, label, className }: DownloadQrCodeProps) {
+export function DownloadQrCode({
+    url,
+    label,
+    size = 72,
+    className,
+}: DownloadQrCodeProps) {
     if (!url) {
         return <span className="text-sm text-zinc-400">—</span>
     }
 
     return (
         <img
-            src={qrImageSrc(url)}
+            src={qrImageSrc(url, size)}
             alt={label}
-            width={72}
-            height={72}
+            width={size}
+            height={size}
             loading="lazy"
             decoding="async"
             className={

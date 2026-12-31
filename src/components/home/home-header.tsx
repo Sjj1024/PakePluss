@@ -144,7 +144,7 @@ export function HomeHeader({
                             <>
                                 <span>{t.pageSubtitle}</span>
                                 <a
-                                    href="https://github.com/PakePlus/TauriHub"
+                                    href="https://github.com/coleomo/PacBao"
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     className="inline-flex shrink-0 text-zinc-500 transition-colors hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-white"

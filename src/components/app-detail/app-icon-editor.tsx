@@ -10,10 +10,11 @@ import {
     getImageDrawRect,
     getDefaultIconTransform,
     ICON_VIEWPORT_SIZE,
+    ICON_OUTPUT_SIZE,
     type IconTransform,
     renderAppIcon,
 } from '@/lib/app-icon-render'
-import { toIconSrc } from '@/lib/file-api'
+import { resolveIconDisplaySrc, toIconSrc } from '@/lib/file-api'
 
 const MIN_SCALE = 1
 const MAX_SCALE = 3
@@ -40,6 +41,8 @@ export type AppIconEditorResult = {
 type AppIconEditorProps = {
     open: boolean
     source: string
+    /** App / project id — local icon cache overwrites `icon_{id}.*`. */
+    appId?: string
     initialTransform?: IconTransform
     initialBorderRadius?: number
     labels: AppIconEditorLabels
@@ -73,6 +76,7 @@ function pointerMidpoint(a: Point, b: Point): Point {
 export function AppIconEditor({
     open,
     source,
+    appId,
     initialTransform,
     initialBorderRadius,
     labels,
@@ -96,6 +100,7 @@ export function AppIconEditor({
     const [imageSize, setImageSize] = useState<{ w: number; h: number } | null>(
         null
     )
+    const [previewSrc, setPreviewSrc] = useState('')
     const [submitting, setSubmitting] = useState(false)
 
     transformRef.current = transform
@@ -114,18 +119,39 @@ export function AppIconEditor({
     useEffect(() => {
         if (!open || !source) {
             setImageSize(null)
+            setPreviewSrc('')
             return
         }
         setImageSize(null)
+        setPreviewSrc(toIconSrc(source))
+        let cancelled = false
         const img = new Image()
         img.onload = () => {
-            setImageSize({ w: img.naturalWidth, h: img.naturalHeight })
+            if (!cancelled) {
+                setImageSize({ w: img.naturalWidth, h: img.naturalHeight })
+            }
         }
         img.onerror = () => {
-            setImageSize(null)
+            if (!cancelled) setImageSize(null)
         }
-        // Must use convertFileSrc for on-disk project icons (same as <img>).
-        img.src = toIconSrc(source)
+        // Do not pass appId: this is the crop original, not the packed icon.
+        void resolveIconDisplaySrc(source)
+            .then((src) => {
+                if (cancelled) return
+                setPreviewSrc(src)
+                img.src = src
+            })
+            .catch(() => {
+                if (cancelled) return
+                const fallback = toIconSrc(source)
+                setPreviewSrc(fallback)
+                img.src = fallback
+            })
+        return () => {
+            cancelled = true
+            img.onload = null
+            img.onerror = null
+        }
     }, [open, source])
 
     useEffect(() => {
@@ -274,7 +300,14 @@ export function AppIconEditor({
     async function handleConfirm() {
         setSubmitting(true)
         try {
-            const icon = await renderAppIcon(source, transform, borderRadius)
+            const icon = await renderAppIcon(
+                source,
+                transform,
+                borderRadius,
+                ICON_VIEWPORT_SIZE,
+                ICON_OUTPUT_SIZE,
+                appId,
+            )
             onConfirm({
                 icon,
                 iconSource: source,
@@ -325,9 +358,9 @@ export function AppIconEditor({
                         onPointerUp={handlePointerUp}
                         onPointerCancel={handlePointerUp}
                     >
-                        {drawRect && source ? (
+                        {drawRect && source && previewSrc ? (
                             <img
-                                src={toIconSrc(source)}
+                                src={previewSrc}
                                 alt=""
                                 draggable={false}
                                 className="pointer-events-none absolute max-w-none select-none"

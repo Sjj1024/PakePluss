@@ -1,4 +1,4 @@
-import type { BuildTaskPayload } from '@/lib/ppconfig'
+import type { BuildTaskPayload } from '@/lib/publish'
 
 export class BuildTaskApiError extends Error {
     code?: number

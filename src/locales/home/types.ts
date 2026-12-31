@@ -13,6 +13,9 @@ export type HomeStrings = {
     createProjectFailed: string
     loadProjectsFailed: string
     loadingProjects: string
+    packing: string
+    saving: string
+    syncing: string
     retry: string
     projectNameRequired: string
     githubAria: string
@@ -22,6 +25,8 @@ export type HomeStrings = {
     userMenuAria: string
     menuAria: string
     editProject: string
+    syncProjects: string
+    syncProjectsFailed: string
     deleteProject: string
     deleteProjectConfirm: string
     deleteProjectFailed: string

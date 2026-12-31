@@ -10,6 +10,8 @@ export type IconTransform = {
 export const ICON_VIEWPORT_SIZE = 280
 export const ICON_OUTPUT_SIZE = 512
 export const DEFAULT_ICON_BORDER_RADIUS = 10
+/** Lossy WebP quality for edited icons (smaller than PNG; packers re-encode to PNG). */
+export const ICON_WEBP_QUALITY = 0.85
 
 /** UI placeholder when a project has no custom app icon. */
 export const APP_ICON_PLACEHOLDER_SRC =
@@ -17,6 +19,17 @@ export const APP_ICON_PLACEHOLDER_SRC =
 
 export function getDefaultIconTransform(): IconTransform {
     return { scale: 1, x: 0, y: 0 }
+}
+
+function canvasSupportsWebp(): boolean {
+    try {
+        const probe = document.createElement('canvas')
+        probe.width = 1
+        probe.height = 1
+        return probe.toDataURL('image/webp').startsWith('data:image/webp')
+    } catch {
+        return false
+    }
 }
 
 function loadImage(src: string): Promise<HTMLImageElement> {
@@ -86,10 +99,11 @@ export async function renderAppIcon(
     transform: IconTransform,
     borderRadiusPercent: number,
     viewportSize = ICON_VIEWPORT_SIZE,
-    outputSize = ICON_OUTPUT_SIZE
+    outputSize = ICON_OUTPUT_SIZE,
+    appId?: string,
 ): Promise<string> {
     // Filesystem icons must be data URLs; asset:// images taint the canvas.
-    const canvasSrc = await resolveIconForCanvas(source)
+    const canvasSrc = await resolveIconForCanvas(source, appId)
     const img = await loadImage(canvasSrc)
     const canvas = document.createElement('canvas')
     canvas.width = outputSize
@@ -116,18 +130,26 @@ export async function renderAppIcon(
     )
     ctx.restore()
 
+    // Prefer WebP for storage/upload size; fall back to PNG if encoder missing.
+    if (canvasSupportsWebp()) {
+        return canvas.toDataURL('image/webp', ICON_WEBP_QUALITY)
+    }
     return canvas.toDataURL('image/png')
 }
 
 export async function rerenderAppIconFromProject(project: {
+    id?: string
     iconSource: string
     iconTransform: IconTransform
-    iconBorderRadius: number
+    iconRadius: number
 }) {
     if (!project.iconSource) return ''
     return renderAppIcon(
         project.iconSource,
         project.iconTransform,
-        project.iconBorderRadius
+        project.iconRadius,
+        ICON_VIEWPORT_SIZE,
+        ICON_OUTPUT_SIZE,
+        project.id,
     )
 }

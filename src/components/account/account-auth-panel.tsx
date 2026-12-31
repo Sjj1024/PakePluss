@@ -6,6 +6,10 @@ import { EmailRegisterForm } from '@/components/auth/email-register-form'
 import { getOAuthStartUrl } from '@/lib/auth-api'
 import { ACCOUNT_STRINGS, type AccountStrings } from '@/locales/account'
 import { selectLocale, useLocaleStore } from '@/stores/locale-store'
+import {
+    selectFeatureEnabled,
+    useRemoteConfigStore,
+} from '@/stores/remote-config-store'
 
 type AuthMode = 'login' | 'register'
 
@@ -17,7 +21,7 @@ function tabClass(active: boolean) {
 }
 
 const oauthButtonClass =
-    'flex h-12 w-full items-center justify-center gap-2.5 rounded-xl border border-zinc-200 bg-white text-sm font-medium text-zinc-800 transition-colors hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800'
+    'flex h-12 w-full items-center justify-center gap-2.5 rounded-xl border border-zinc-200 bg-white text-sm font-medium text-zinc-800 transition-colors hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800'
 
 function IconGoogle({ className }: { className?: string }) {
     return (
@@ -63,8 +67,16 @@ function IconGitHub({ className }: { className?: string }) {
     )
 }
 
-/** UI-only third-party buttons; wiring comes later. */
-function ThirdPartyAuthButtons({ t }: { t: AccountStrings }) {
+/** Third-party buttons; each gated by remote `googleBind` / `githubBind`. */
+function ThirdPartyAuthButtons({
+    t,
+    googleDisabled,
+    githubDisabled,
+}: {
+    t: AccountStrings
+    googleDisabled?: boolean
+    githubDisabled?: boolean
+}) {
     return (
         <div className="space-y-4">
             <div className="flex items-center gap-3" aria-hidden>
@@ -78,7 +90,10 @@ function ThirdPartyAuthButtons({ t }: { t: AccountStrings }) {
                 <button
                     type="button"
                     className={oauthButtonClass}
+                    disabled={googleDisabled}
+                    title={googleDisabled ? t.authFeatureDisabled : undefined}
                     onClick={() => {
+                        if (googleDisabled) return
                         window.location.href = getOAuthStartUrl('google')
                     }}
                 >
@@ -88,7 +103,10 @@ function ThirdPartyAuthButtons({ t }: { t: AccountStrings }) {
                 <button
                     type="button"
                     className={oauthButtonClass}
+                    disabled={githubDisabled}
+                    title={githubDisabled ? t.authFeatureDisabled : undefined}
                     onClick={() => {
+                        if (githubDisabled) return
                         window.location.href = getOAuthStartUrl('github')
                     }}
                 >
@@ -104,10 +122,9 @@ function ThirdPartyAuthButtons({ t }: { t: AccountStrings }) {
 export function AccountAuthPanel() {
     const locale = useLocaleStore(selectLocale)
     const t = ACCOUNT_STRINGS[locale]
+    const featureEnabled = useRemoteConfigStore(selectFeatureEnabled)
     const [mode, setMode] = useState<AuthMode>('login')
 
-    const title =
-        mode === 'login' ? t.authLoginTitle : t.authRegisterTitle
     const description =
         mode === 'login' ? t.authLoginSubtitle : t.authRegisterSubtitle
 
@@ -116,7 +133,7 @@ export function AccountAuthPanel() {
             <div className="mx-auto w-full max-w-md min-w-0 space-y-5">
                 <div className="text-center">
                     <h2 className="text-xl font-semibold tracking-tight text-zinc-950 sm:text-2xl dark:text-zinc-50">
-                        {title}
+                        PacBao
                     </h2>
                     <p className="mt-2 text-sm leading-6 text-zinc-600 dark:text-zinc-400">
                         {description}
@@ -158,7 +175,11 @@ export function AccountAuthPanel() {
                     />
                 )}
 
-                <ThirdPartyAuthButtons t={t} />
+                <ThirdPartyAuthButtons
+                    t={t}
+                    googleDisabled={!featureEnabled.googleBind}
+                    githubDisabled={!featureEnabled.githubBind}
+                />
             </div>
         </div>
     )

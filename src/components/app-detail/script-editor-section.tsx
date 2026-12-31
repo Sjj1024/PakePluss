@@ -8,6 +8,8 @@ import { useState } from 'react'
 type ScriptEditorSectionProps = {
     value?: string
     onChange?: (value: string) => void
+    /** When true, the editor is read-only. */
+    disabled?: boolean
 }
 
 const DEFAULT_SCRIPT = `// Custom JavaScript injected into the WebView
@@ -18,11 +20,13 @@ console.log('Hello from custom script')
 export function ScriptEditorSection({
     value,
     onChange,
+    disabled = false,
 }: ScriptEditorSectionProps) {
     const [internalValue, setInternalValue] = useState(DEFAULT_SCRIPT)
     const script = value ?? internalValue
 
     function handleChange(next: string) {
+        if (disabled) return
         if (onChange) {
             onChange(next)
         } else {
@@ -31,18 +35,24 @@ export function ScriptEditorSection({
     }
 
     return (
-        <div className="min-h-[28rem] w-full flex-1 overflow-hidden rounded-2xl border border-zinc-200 dark:border-zinc-700">
+        <div
+            className={`min-h-[28rem] w-full flex-1 overflow-hidden rounded-2xl border border-zinc-200 dark:border-zinc-700 ${
+                disabled ? 'opacity-70' : ''
+            }`}
+        >
             <CodeMirror
                 value={script}
                 height="100%"
                 minHeight="28rem"
                 theme={oneDark}
+                editable={!disabled}
+                readOnly={disabled}
                 extensions={[javascript()]}
                 basicSetup={{
                     lineNumbers: true,
                     foldGutter: true,
-                    highlightActiveLine: true,
-                    autocompletion: true,
+                    highlightActiveLine: !disabled,
+                    autocompletion: !disabled,
                 }}
                 onChange={handleChange}
                 className="h-full text-[13px] [&_.cm-editor]:h-full [&_.cm-editor]:outline-none [&_.cm-scroller]:font-mono"

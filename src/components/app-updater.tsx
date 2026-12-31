@@ -18,10 +18,8 @@ import {
     type UpdateManifestExtras,
 } from '@/lib/update-manifest'
 import { HOME_STRINGS } from '@/locales/home'
-import {
-    selectLocale,
-    useLocaleStore,
-} from '@/stores/locale-store'
+import { selectLocale, useLocaleStore } from '@/stores/locale-store'
+import { useRemoteConfigStore } from '@/stores/remote-config-store'
 import { relaunch } from '@tauri-apps/plugin-process'
 import { check, type Update } from '@tauri-apps/plugin-updater'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
@@ -53,15 +51,15 @@ export function AppUpdater() {
     const force = mode === 'update' && extras?.forceUpdate === true
     const tips = useMemo(
         () => (extras ? getUpdateTips(extras, locale) : ''),
-        [extras, locale]
+        [extras, locale],
     )
     const noticeNote = useMemo(
         () => (extras ? getNoticeNote(extras, locale) : ''),
-        [extras, locale]
+        [extras, locale],
     )
     const noticeLink = useMemo(
         () => (extras ? getNoticeLink(extras, locale) : ''),
-        [extras, locale]
+        [extras, locale],
     )
     const noticeFingerprint =
         extras && noticeNote ? getNoticeFingerprint(extras, noticeNote) : ''
@@ -89,6 +87,10 @@ export function AppUpdater() {
             }
 
             const raw = parseUpdateManifestExtras(update.rawJson)
+            console.log('raw', raw)
+            const remote = useRemoteConfigStore.getState()
+            remote.setPackEnabled(raw.packEnabled)
+            remote.setFeatureEnabled(raw.featureEnabled)
 
             if (isVersionNewer(update.version, update.currentVersion)) {
                 if (cancelled) {
@@ -170,7 +172,7 @@ export function AppUpdater() {
                         downloaded += event.data.chunkLength
                         if (contentLength > 0) {
                             setProgressPercent(
-                                ((downloaded / contentLength) * 100).toFixed(2)
+                                ((downloaded / contentLength) * 100).toFixed(2),
                             )
                         }
                         break

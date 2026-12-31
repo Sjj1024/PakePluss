@@ -10,7 +10,11 @@ export type PreviewWindowOptions = {
     width: number
     height: number
     icon?: string
+    /** App / project id — local icon cache overwrites `icon_{id}.*`. */
+    appId?: string
     userAgent?: string
+    /** Fired when this preview window is destroyed. */
+    onClosed?: () => void
 }
 
 function isHttpUrl(value: string) {
@@ -53,7 +57,9 @@ export async function openPreviewWindow(
     }
 
     const iconPath = options.icon?.trim()
-        ? await resolvePackIconPath(options.icon).catch(() => null)
+        ? await resolvePackIconPath(options.icon, options.appId).catch(
+              () => null,
+          )
         : null
 
     const preview = new WebviewWindow(PREVIEW_LABEL, {
@@ -92,5 +98,11 @@ export async function openPreviewWindow(
         }
         void preview.once('tauri://created', onCreated)
         void preview.once('tauri://error', onError)
+        if (options.onClosed) {
+            const onClosed = options.onClosed
+            void preview.once('tauri://destroyed', () => {
+                onClosed()
+            })
+        }
     })
 }

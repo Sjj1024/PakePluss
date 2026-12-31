@@ -1,68 +1,70 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { fetchCurrentUser } from '@/lib/auth-api'
 import type { AuthUser } from '@/lib/auth-types'
 import {
     AUTH_SESSION_CHANGE_EVENT,
-    clearAuthSession,
     getAuthToken,
     getAuthUser,
-    setAuthSession,
 } from '@/lib/auth-token'
+import { syncProjectsWithCloud } from '@/lib/project-api'
 
 type AuthSession = {
     user: AuthUser | null
     ready: boolean
 }
 
-/** Current signed-in user; validates Bearer token via GET /me when present. */
+let lastProjectSyncToken: string | null = null
+
+async function syncProjectsIfNeeded(token: string | null) {
+    if (!token) {
+        lastProjectSyncToken = null
+        return
+    }
+    if (lastProjectSyncToken === token) return
+    lastProjectSyncToken = token
+    try {
+        await syncProjectsWithCloud({ silent: true })
+    } catch {
+        // Allow retry on next session event / remount.
+        lastProjectSyncToken = null
+    }
+}
+
+/**
+ * Current signed-in user from local session cache.
+ * User profile is written on login / register / OAuth (and nickname PATCH);
+ * this hook does **not** call GET /me on every visit.
+ * Initial state is null so SSR matches the first client render.
+ */
 export function useAuthUser(): AuthSession {
-    const [user, setUser] = useState<AuthUser | null>(() => getAuthUser())
+    const [user, setUser] = useState<AuthUser | null>(null)
     const [ready, setReady] = useState(false)
 
     useEffect(() => {
-        let cancelled = false
-
-        async function hydrateFromServer() {
+        function hydrateFromCache() {
             const token = getAuthToken()
-            if (!token) {
-                if (!cancelled) {
-                    setUser(null)
-                    setReady(true)
-                }
-                return
-            }
-
-            // Keep cached user while validating so local saves aren't blocked.
-            if (!cancelled) {
-                setUser((prev) => prev ?? getAuthUser())
-            }
-
-            try {
-                const remote = await fetchCurrentUser(token)
-                if (cancelled) return
-                setAuthSession({ token, user: remote })
-                setUser(remote)
-            } catch {
-                if (cancelled) return
-                clearAuthSession()
-                setUser(null)
-            } finally {
-                if (!cancelled) setReady(true)
-            }
+            const cached = getAuthUser()
+            setUser(token && cached ? cached : null)
+            setReady(true)
+            void syncProjectsIfNeeded(token)
         }
 
         function syncFromStorage() {
-            setUser(getAuthUser())
+            const token = getAuthToken()
+            const cached = getAuthUser()
+            setUser(token && cached ? cached : null)
+            void syncProjectsIfNeeded(token)
         }
 
-        void hydrateFromServer()
+        hydrateFromCache()
         window.addEventListener(AUTH_SESSION_CHANGE_EVENT, syncFromStorage)
         window.addEventListener('storage', syncFromStorage)
         return () => {
-            cancelled = true
-            window.removeEventListener(AUTH_SESSION_CHANGE_EVENT, syncFromStorage)
+            window.removeEventListener(
+                AUTH_SESSION_CHANGE_EVENT,
+                syncFromStorage,
+            )
             window.removeEventListener('storage', syncFromStorage)
         }
     }, [])

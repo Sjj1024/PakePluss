@@ -1,22 +1,47 @@
 export type AppDetailStrings = {
     backToHome: string
+    /** Subtitle after back link — what this page configures. */
+    headerHint: string
+    /** Aria label for docs link next to header hint. */
+    docsAria: string
     pageTitle: string
     appNameLabel: string
     appNamePlaceholder: string
     appNameRequired: string
+    /** Public / private toggle on the name field (UI only). */
+    appVisibilityPublic: string
+    appVisibilityPrivate: string
     websiteUrlLabel: string
     websiteUrlPlaceholder: string
     websiteUrlRequired: string
     websiteUrlInvalid: string
+    /** Folder picker after the URL field. */
+    htmlFolderAria: string
+    htmlFolderTitle: string
+    htmlFolderClearAria: string
+    htmlFolderClearTitle: string
+    htmlPreviewFolderMissing: string
+    htmlPreviewIndexMissing: string
+    htmlPreviewNoHtml: string
+    htmlPreviewEntryInvalid: string
+    htmlPreviewStartFailed: string
+    htmlEntryAria: string
+    htmlPackDesktopOnly: string
+    htmlPackNeedLocal: string
     appIdLabel: string
     appIdPlaceholder: string
     appIdRequired: string
+    /** Personal / company toggle on the app id field (UI only). */
+    appOwnerPersonal: string
+    appOwnerCompany: string
     versionLabel: string
     versionPlaceholder: string
     versionRequired: string
     versionInvalid: string
     descriptionLabel: string
     descriptionPlaceholder: string
+    /** Prefill when description is blank — Android `default_disclaimer`. */
+    defaultDescription: string
     windowModeLabel: string
     windowModeDesktop: string
     windowModeAndroid: string
@@ -29,6 +54,8 @@ export type AppDetailStrings = {
     userAgentPlaceholder: string
     proxyUrlLabel: string
     proxyUrlPlaceholder: string
+    /** Tooltip / title when a control is not yet available. */
+    featureComingSoon: string
     additionalBrowserArgsLabel: string
     additionalBrowserArgsPlaceholder: string
     keepWindowLabel: string
@@ -91,6 +118,7 @@ export type AppDetailStrings = {
     loadDetailFailed: string
     notFound: string
     mobileTab: string
+    preview: string
     desktopConfigTab: string
     phoneConfigTab: string
     scriptEditorTab: string
@@ -99,19 +127,31 @@ export type AppDetailStrings = {
     menuAria: string
     releaseHistory: string
     releaseHistoryColAppName: string
-    releaseHistoryColDownloadQr: string
+    releaseHistoryColVersion: string
+    releaseHistoryColDownloadLink: string
     releaseHistoryColAppType: string
     releaseHistoryColAppSize: string
     releaseHistoryColPublishedAt: string
     releaseHistoryColActions: string
     releaseHistoryDownload: string
+    releaseHistoryShowInFolder: string
     releaseHistoryDelete: string
     releaseHistoryDeleteConfirm: string
     releaseHistoryEmpty: string
     releaseHistoryLoading: string
     releaseHistoryLoadFailed: string
     releaseHistoryRefresh: string
-    releaseHistoryQrCodeAria: string
+    releaseHistoryDownloadLinkAria: string
+    releaseHistoryUpload: string
+    releaseHistoryUploading: string
+    releaseHistoryCopyLink: string
+    releaseHistoryCopied: string
+    releaseHistoryUploadNeedLogin: string
+    releaseHistoryUploadMissingFile: string
+    releaseHistoryUploadTooLarge: string
+    releaseHistoryUploadFailed: string
+    releaseHistoryDeleteNeedLogin: string
+    releaseHistoryDeleteFailed: string
     releaseHistoryAppTypeAndroid: string
     releaseHistoryAppTypeIos: string
     releaseHistoryAppTypeIosclip: string
@@ -127,6 +167,16 @@ export type AppDetailStrings = {
     mobileSectionPlaceholder: string
     faqPlaceholder: string
     capabilityDemoPlaceholder: string
+    phoneSafeAreaLabel: string
+    phoneOrientationLabel: string
+    phoneSafeAreaAll: string
+    phoneSafeAreaKeepTop: string
+    phoneSafeAreaKeepBottom: string
+    phoneSafeAreaTransparent: string
+    phoneSafeAreaFullscreen: string
+    phoneOrientationAll: string
+    phoneOrientationPortrait: string
+    phoneOrientationLandscape: string
     phonePermissionsTitle: string
     phoneWebClipTitle: string
     phonePermNetworkAccess: string

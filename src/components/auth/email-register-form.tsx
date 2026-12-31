@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { PasswordInput } from '@/components/auth/password-input'
 import { AuthApiError, checkRegistered, register } from '@/lib/auth-api'
 import { setAuthSession } from '@/lib/auth-token'
 import {
@@ -9,6 +10,10 @@ import {
     type AccountStrings,
 } from '@/locales/account'
 import { selectLocale, useLocaleStore } from '@/stores/locale-store'
+import {
+    selectFeatureEnabled,
+    useRemoteConfigStore,
+} from '@/stores/remote-config-store'
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const MIN_PASSWORD = 6
@@ -36,6 +41,7 @@ export function EmailRegisterForm({
 }: EmailRegisterFormProps) {
     const locale = useLocaleStore(selectLocale)
     const t = ACCOUNT_STRINGS[locale]
+    const registerAllowed = useRemoteConfigStore(selectFeatureEnabled).register
     const [email, setEmail] = useState('')
     const [password, setPassword] = useState('')
     const [errors, setErrors] = useState<
@@ -47,6 +53,11 @@ export function EmailRegisterForm({
 
     async function onSubmit(e: React.FormEvent) {
         e.preventDefault()
+        if (!registerAllowed) {
+            setStatus('error')
+            setStatusMessage(t.authFeatureDisabled)
+            return
+        }
         setStatus('idle')
         setStatusMessage('')
         const v = validateRegister(email, password, t)
@@ -121,19 +132,18 @@ export function EmailRegisterForm({
                 >
                     {t.passwordLabel}
                 </label>
-                <input
+                <PasswordInput
                     id="register-password"
-                    name="password"
-                    type="password"
                     autoComplete="new-password"
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    aria-invalid={Boolean(errors.password)}
-                    className="h-12 w-full rounded-xl border border-zinc-200 bg-white px-4 text-base text-zinc-950 outline-none ring-zinc-400 transition-[box-shadow,border-color] placeholder:text-zinc-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-400/30 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:focus:border-zinc-500 dark:focus:ring-zinc-500/30"
+                    onChange={setPassword}
+                    invalid={Boolean(errors.password)}
                     placeholder={formatAccountTemplate(
                         t.passwordMinPlaceholder,
                         { min: MIN_PASSWORD },
                     )}
+                    showLabel={t.showPassword}
+                    hideLabel={t.hidePassword}
                 />
                 {errors.password ? (
                     <p
@@ -160,7 +170,8 @@ export function EmailRegisterForm({
 
             <button
                 type="submit"
-                disabled={submitting}
+                disabled={submitting || !registerAllowed}
+                title={!registerAllowed ? t.authFeatureDisabled : undefined}
                 className="flex h-12 w-full items-center justify-center rounded-xl bg-zinc-900 text-sm font-semibold text-white transition-colors hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
             >
                 {submitting ? t.registerSubmitting : t.registerSubmit}

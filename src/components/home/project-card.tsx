@@ -3,9 +3,9 @@
 import Link from 'next/link'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useIconSrc } from '@/hooks/use-icon-src'
 import { APP_ICON_PLACEHOLDER_SRC } from '@/lib/app-icon-render'
 import { appDetailHref } from '@/lib/app-detail-route'
-import { toIconSrc } from '@/lib/file-api'
 import type { Project } from '@/stores/project-store'
 import {
     projectCardDescClass,
@@ -15,8 +15,11 @@ import {
 } from './project-card-styles'
 
 export type ProjectCardLabels = {
+    syncProjects: string
     editProject: string
     deleteProject: string
+    /** Shown when `project.description` is blank (Android `default_disclaimer`). */
+    defaultDescription: string
 }
 
 type MenuState = {
@@ -27,6 +30,7 @@ type MenuState = {
 type ProjectCardProps = {
     project: Project
     labels: ProjectCardLabels
+    onSync: () => void
     onEdit: (project: Project) => void
     onDelete: (project: Project) => void
 }
@@ -34,12 +38,15 @@ type ProjectCardProps = {
 export function ProjectCard({
     project,
     labels,
+    onSync,
     onEdit,
     onDelete,
 }: ProjectCardProps) {
-    const displayName = project.show_name || project.app_id
-    const displayDesc = project.url || project.description
-    const iconSrc = toIconSrc(project.icon) || APP_ICON_PLACEHOLDER_SRC
+    const displayName = project.showName || project.appId
+    const displayDesc =
+        project.description.trim() || labels.defaultDescription
+    const iconSrc =
+        useIconSrc(project.icon, project.id) || APP_ICON_PLACEHOLDER_SRC
     const [menu, setMenu] = useState<MenuState | null>(null)
 
     function closeMenu() {
@@ -75,9 +82,14 @@ export function ProjectCard({
                 <ProjectContextMenu
                     x={menu.x}
                     y={menu.y}
+                    syncLabel={labels.syncProjects}
                     editLabel={labels.editProject}
                     deleteLabel={labels.deleteProject}
                     onClose={closeMenu}
+                    onSync={() => {
+                        closeMenu()
+                        onSync()
+                    }}
                     onEdit={() => {
                         closeMenu()
                         onEdit(project)
@@ -95,17 +107,21 @@ export function ProjectCard({
 function ProjectContextMenu({
     x,
     y,
+    syncLabel,
     editLabel,
     deleteLabel,
     onClose,
+    onSync,
     onEdit,
     onDelete,
 }: {
     x: number
     y: number
+    syncLabel: string
     editLabel: string
     deleteLabel: string
     onClose: () => void
+    onSync: () => void
     onEdit: () => void
     onDelete: () => void
 }) {
@@ -146,6 +162,9 @@ function ProjectContextMenu({
         }
     }, [onClose])
 
+    const itemClass =
+        'flex w-full px-3.5 py-2.5 text-left text-sm text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-zinc-800'
+
     return createPortal(
         <div
             ref={menuRef}
@@ -156,7 +175,15 @@ function ProjectContextMenu({
             <button
                 type="button"
                 role="menuitem"
-                className="flex w-full px-3.5 py-2.5 text-left text-sm text-zinc-800 transition-colors hover:bg-zinc-100 dark:text-zinc-100 dark:hover:bg-zinc-800"
+                className={itemClass}
+                onClick={onSync}
+            >
+                {syncLabel}
+            </button>
+            <button
+                type="button"
+                role="menuitem"
+                className={itemClass}
                 onClick={onEdit}
             >
                 {editLabel}

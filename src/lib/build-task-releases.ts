@@ -57,11 +57,26 @@ function resolveAppType(section: ReleaseSection, filename: string): AppReleaseTy
     return inferDesktopAppType(filename)
 }
 
+function parseConfigVersion(config: unknown): string {
+    if (typeof config !== 'string' || !config.trim()) return ''
+    try {
+        const parsed = JSON.parse(config) as { version?: unknown }
+        return typeof parsed.version === 'string' ? parsed.version.trim() : ''
+    } catch {
+        return ''
+    }
+}
+
+function versionFromName(name: string): string {
+    return name.match(/\d+\.\d+\.\d+/)?.[0] ?? ''
+}
+
 function artifactToRelease(
     projectId: string,
     section: ReleaseSection,
     artifact: BuildTaskArtifact,
     index: number,
+    configVersion: string,
 ): AppRelease {
     const downloadUrl = artifact.browser_download_url.trim()
     return {
@@ -70,6 +85,7 @@ function artifactToRelease(
         name: artifact.name.trim(),
         downloadUrl,
         appType: resolveAppType(section, artifact.name),
+        version: configVersion || versionFromName(artifact.name),
         sizeBytes:
             typeof artifact.size === 'number' && artifact.size >= 0
                 ? artifact.size
@@ -84,11 +100,20 @@ export function mapBuildTaskDetailToReleases(
     detail: BuildTaskDetail,
 ): AppRelease[] {
     const releases: AppRelease[] = []
+    const configVersion = parseConfigVersion(detail.config)
 
     for (const section of RELEASE_SECTIONS) {
         const artifacts = normalizeArtifacts(detail[section])
         artifacts.forEach((artifact, index) => {
-            releases.push(artifactToRelease(projectId, section, artifact, index))
+            releases.push(
+                artifactToRelease(
+                    projectId,
+                    section,
+                    artifact,
+                    index,
+                    configVersion,
+                ),
+            )
         })
     }
 

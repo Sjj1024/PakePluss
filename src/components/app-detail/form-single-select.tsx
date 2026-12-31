@@ -22,19 +22,6 @@ const dropdownPanelClass =
 const dropdownOptionBaseClass =
     'flex w-full cursor-pointer items-center gap-2 px-3 py-2.5 text-left text-sm transition-colors'
 
-function DropdownChevron({ open }: { open: boolean }) {
-    return (
-        <span
-            className={`shrink-0 text-zinc-400 transition-transform dark:text-zinc-500 ${
-                open ? 'rotate-180' : ''
-            }`}
-            aria-hidden
-        >
-            ▾
-        </span>
-    )
-}
-
 function IconCheck() {
     return (
         <svg
@@ -54,10 +41,33 @@ function IconCheck() {
     )
 }
 
+function IconChevron({ open }: { open: boolean }) {
+    return (
+        <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className={`shrink-0 text-zinc-400 transition-transform dark:text-zinc-500 ${
+                open ? 'rotate-180' : ''
+            }`}
+            aria-hidden
+        >
+            <path d="M6 9l6 6 6-6" />
+        </svg>
+    )
+}
+
 type FormSingleSelectProps = {
     options: FormSelectOption[]
     value: string
     disabled?: boolean
+    /** Sit inside a bordered input shell without a second border. */
+    embedded?: boolean
     'aria-label'?: string
     onChange: (value: string) => void
 }
@@ -67,6 +77,7 @@ export function FormSingleSelect({
     options,
     value,
     disabled,
+    embedded,
     'aria-label': ariaLabel,
     onChange,
 }: FormSingleSelectProps) {
@@ -115,7 +126,10 @@ export function FormSingleSelect({
     }
 
     return (
-        <div ref={rootRef} className="relative">
+        <div
+            ref={rootRef}
+            className={embedded ? 'relative h-full min-w-0 flex-1' : 'relative'}
+        >
             <button
                 type="button"
                 disabled={disabled}
@@ -123,16 +137,24 @@ export function FormSingleSelect({
                 aria-haspopup="listbox"
                 aria-expanded={open}
                 aria-controls={listboxId}
-                className={dropdownTriggerClass}
+                className={
+                    embedded
+                        ? 'flex h-full w-full min-w-0 items-center justify-between gap-2 bg-transparent px-4 text-left text-base outline-none disabled:cursor-not-allowed disabled:opacity-60'
+                        : dropdownTriggerClass
+                }
                 onClick={() => {
                     if (!disabled) setOpen((prev) => !prev)
                 }}
                 onKeyDown={handleTriggerKeyDown}
             >
-                <span className="min-w-0 flex-1 truncate py-0.5 text-sm text-zinc-900 dark:text-zinc-50">
+                <span
+                    className={`min-w-0 flex-1 truncate py-0.5 text-zinc-900 dark:text-zinc-50 ${
+                        embedded ? 'text-base' : 'text-sm'
+                    }`}
+                >
                     {selected?.label ?? value}
                 </span>
-                <DropdownChevron open={open} />
+                <IconChevron open={open} />
             </button>
             {open ? (
                 <ul

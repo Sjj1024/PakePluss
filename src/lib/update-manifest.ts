@@ -1,6 +1,6 @@
 import type { HomeLocale } from '@/locales/home'
 
-const SHOWN_NOTICE_STORAGE_KEY = 'pakeplus-shown-notice'
+const SHOWN_NOTICE_STORAGE_KEY = 'pacbao-shown-notice'
 
 /** Locale keys inside the remote notify-upgrade manifest (`shared/desktop.json`). */
 export type UpdateManifestLocaleKey = 'zh' | 'zhTw' | 'en' | 'ja' | 'ko'
@@ -9,6 +9,54 @@ export type UpdateManifestLocaleBlock = {
     note?: string
     update?: string
     noteLink?: string
+}
+
+/** Pack platform switches from remote notify JSON (`packEnabled`). */
+export type PackEnabledConfig = {
+    macos: boolean
+    windows: boolean
+    android: boolean
+    ios: boolean
+    webclip: boolean
+}
+
+export type PackEnabledKey = keyof PackEnabledConfig
+
+/** Default when remote omits `packEnabled` (backward compatible: all on). */
+export const DEFAULT_PACK_ENABLED: PackEnabledConfig = {
+    macos: true,
+    windows: true,
+    android: true,
+    ios: true,
+    webclip: true,
+}
+
+/**
+ * Feature switches from remote notify JSON (`featureEnabled`).
+ * `login` / `register` gate email auth; `googleBind` / `githubBind` gate
+ * OAuth login + bind; `debug` gates DevTools.
+ */
+export type FeatureEnabledConfig = {
+    login: boolean
+    register: boolean
+    debug: boolean
+    googleBind: boolean
+    githubBind: boolean
+    sponsor: boolean
+    paidUpgrade: boolean
+}
+
+export type FeatureEnabledKey = keyof FeatureEnabledConfig
+
+/** Default when remote omits `featureEnabled` (backward compatible: all on). */
+export const DEFAULT_FEATURE_ENABLED: FeatureEnabledConfig = {
+    login: true,
+    register: true,
+    debug: true,
+    googleBind: true,
+    githubBind: true,
+    sponsor: true,
+    paidUpgrade: true,
 }
 
 /**
@@ -21,6 +69,8 @@ export type UpdateManifestExtras = {
     forceUpdate?: boolean
     showNote?: boolean
     noteRepeat?: boolean
+    packEnabled: PackEnabledConfig
+    featureEnabled: FeatureEnabledConfig
     zh?: UpdateManifestLocaleBlock
     en?: UpdateManifestLocaleBlock
     ja?: UpdateManifestLocaleBlock
@@ -36,13 +86,31 @@ const LOCALE_TO_MANIFEST: Record<HomeLocale, UpdateManifestLocaleKey> = {
     ko: 'ko',
 }
 
+const PACK_ENABLED_KEYS: PackEnabledKey[] = [
+    'macos',
+    'windows',
+    'android',
+    'ios',
+    'webclip',
+]
+
+const FEATURE_ENABLED_KEYS: FeatureEnabledKey[] = [
+    'login',
+    'register',
+    'debug',
+    'googleBind',
+    'githubBind',
+    'sponsor',
+    'paidUpgrade',
+]
+
 function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null
 }
 
 function readString(
     record: Record<string, unknown>,
-    key: string
+    key: string,
 ): string | undefined {
     const value = record[key]
     return typeof value === 'string' ? value : undefined
@@ -50,7 +118,7 @@ function readString(
 
 function readLocaleBlock(
     raw: Record<string, unknown>,
-    key: UpdateManifestLocaleKey
+    key: UpdateManifestLocaleKey,
 ): UpdateManifestLocaleBlock | undefined {
     const block = raw[key]
     if (!isRecord(block)) return undefined
@@ -61,9 +129,33 @@ function readLocaleBlock(
     }
 }
 
+/** Only explicit `true` enables a pack target; missing block → defaults. */
+function readPackEnabled(raw: Record<string, unknown>): PackEnabledConfig {
+    const block = raw.packEnabled
+    if (!isRecord(block)) return { ...DEFAULT_PACK_ENABLED }
+    const result = { ...DEFAULT_PACK_ENABLED }
+    for (const key of PACK_ENABLED_KEYS) {
+        result[key] = block[key] === true
+    }
+    return result
+}
+
+/** Only explicit `true` enables a feature; missing block → defaults. */
+function readFeatureEnabled(
+    raw: Record<string, unknown>,
+): FeatureEnabledConfig {
+    const block = raw.featureEnabled
+    if (!isRecord(block)) return { ...DEFAULT_FEATURE_ENABLED }
+    const result = { ...DEFAULT_FEATURE_ENABLED }
+    for (const key of FEATURE_ENABLED_KEYS) {
+        result[key] = block[key] === true
+    }
+    return result
+}
+
 /** Parse custom updater fields from `Update.rawJson`. */
 export function parseUpdateManifestExtras(
-    rawJson: Record<string, unknown>
+    rawJson: Record<string, unknown>,
 ): UpdateManifestExtras {
     return {
         version: readString(rawJson, 'version'),
@@ -71,6 +163,8 @@ export function parseUpdateManifestExtras(
         showNote: rawJson.showNote === true,
         // Default true: show again each launch unless explicitly false.
         noteRepeat: rawJson.noteRepeat !== false,
+        packEnabled: readPackEnabled(rawJson),
+        featureEnabled: readFeatureEnabled(rawJson),
         zh: readLocaleBlock(rawJson, 'zh'),
         en: readLocaleBlock(rawJson, 'en'),
         ja: readLocaleBlock(rawJson, 'ja'),
@@ -106,7 +200,7 @@ export function isVersionNewer(remote: string, current: string): boolean {
 function localeField(
     extras: UpdateManifestExtras,
     locale: HomeLocale,
-    field: 'note' | 'update' | 'noteLink'
+    field: 'note' | 'update' | 'noteLink',
 ): string {
     const key = LOCALE_TO_MANIFEST[locale]
     const primary = extras[key]?.[field]?.trim()
@@ -121,7 +215,7 @@ function localeField(
 /** Localized update tips (`update`); falls back to en → zh → empty. */
 export function getUpdateTips(
     extras: UpdateManifestExtras,
-    locale: HomeLocale
+    locale: HomeLocale,
 ): string {
     return localeField(extras, locale, 'update')
 }
@@ -129,7 +223,7 @@ export function getUpdateTips(
 /** Localized notice body (`note`); falls back to en → zh → empty. */
 export function getNoticeNote(
     extras: UpdateManifestExtras,
-    locale: HomeLocale
+    locale: HomeLocale,
 ): string {
     return localeField(extras, locale, 'note')
 }
@@ -137,7 +231,7 @@ export function getNoticeNote(
 /** Localized notice link (`noteLink`); falls back to en → zh → empty. */
 export function getNoticeLink(
     extras: UpdateManifestExtras,
-    locale: HomeLocale
+    locale: HomeLocale,
 ): string {
     return localeField(extras, locale, 'noteLink')
 }
@@ -145,7 +239,7 @@ export function getNoticeLink(
 /** Identity for a notice so `noteRepeat: false` can skip re-showing. */
 export function getNoticeFingerprint(
     extras: UpdateManifestExtras,
-    note: string
+    note: string,
 ): string {
     return `${extras.version ?? ''}|${note}`
 }
@@ -153,7 +247,10 @@ export function getNoticeFingerprint(
 export function hasShownNotice(fingerprint: string): boolean {
     if (typeof window === 'undefined' || !fingerprint) return false
     try {
-        return window.localStorage.getItem(SHOWN_NOTICE_STORAGE_KEY) === fingerprint
+        return (
+            window.localStorage.getItem(SHOWN_NOTICE_STORAGE_KEY) ===
+            fingerprint
+        )
     } catch {
         return false
     }

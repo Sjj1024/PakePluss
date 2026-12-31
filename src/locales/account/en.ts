@@ -25,12 +25,31 @@ export const enAccountStrings = {
 
     profileLoading: 'Loading account…',
     logout: 'Sign out',
+    logoutConfirmTitle: 'Sign out',
+    logoutConfirmMessage:
+        'Signing out will clear all local projects. Are you sure?',
+    cancel: 'Cancel',
+    confirm: 'Confirm',
     labelNickname: 'Nickname',
+    nicknameEditHint: 'Double-click to edit, Enter to save',
+    nicknameSaving: 'Saving…',
+    nicknameSaveSuccess: 'Nickname updated',
+    nicknameEmpty: 'Nickname cannot be empty',
+    nicknameSaveFailed: 'Could not save nickname. Please try again.',
     labelEmail: 'Email',
+    emailCopyHint: 'Click to copy email',
+    emailCopied: 'Email copied',
+    emailCopyFailed: 'Could not copy. Please try again.',
     labelRole: 'Role',
     labelStatus: 'Status',
     labelPoints: 'Points',
     labelCreatedAt: 'Joined',
+    labelGoogleBind: 'Google',
+    labelGithubBind: 'GitHub',
+    bindStatusBound: 'Linked',
+    bindStatusUnbound: 'Not linked',
+    bindActionBind: 'Link',
+    bindActionUnbind: 'Unlink',
 
     environmentDescDesktop:
         'Runtime and API connection details for this desktop client.',
@@ -38,7 +57,6 @@ export const enAccountStrings = {
     labelRuntime: 'Runtime',
     runtimeDesktop: 'Tauri 2 desktop client',
     runtimeWeb: 'Web browser',
-    labelApiUrl: 'API URL',
     labelAppVersion: 'App version',
     labelRust: 'rust',
     labelNode: 'node',
@@ -46,7 +64,6 @@ export const enAccountStrings = {
     labelJava: 'java',
     labelPython: 'python',
     labelCpp: 'c++',
-    labelWeb: 'web',
     labelWebStore: 'WebStore',
 
     phoneApiPlaceholderDesc:
@@ -57,13 +74,15 @@ export const enAccountStrings = {
     tauriApiPlaceholderBody:
         'More TauriApi options are coming to help debug and manage desktop apps.',
 
-    aboutDescription:
-        'PacBao — package web apps into cross-platform desktop and mobile apps.',
     aboutBody:
-        'Built with Tauri 2 and Next.js, PacBao helps you turn web projects into Windows, macOS, and Linux desktops plus mobile installers.',
-    aboutDesktopBadge: 'Running in the desktop client',
-    aboutOpenSourcePrefix: 'Open source — visit',
-    aboutOpenSourceSuffix: 'for details.',
+        'PacBao is an open-source packager that turns websites into cross-platform apps for Windows, macOS, and Linux desktops, plus Android and iOS. Configure once, then export the installers you need for trials and internal distribution.',
+    aboutLinkWebsite: 'Website',
+    aboutLinkTutorial: 'Tutorial',
+    aboutLinkOpenSource: 'Source',
+    aboutFollowUs: 'Follow us',
+    aboutSponsorTitle: 'Sponsor us',
+    aboutSponsorBody:
+        'PacBao is open source. Ongoing work covers multi-platform packaging, compatibility, and docs. If you find it useful, reach out via the repository or official channels for sponsorship options that help fund maintenance and new features.',
 
     authLoginTitle: 'Sign in',
     authRegisterTitle: 'Register',
@@ -80,6 +99,8 @@ export const enAccountStrings = {
     passwordLabel: 'Password',
     emailPlaceholder: 'you@example.com',
     passwordPlaceholder: '••••••••',
+    showPassword: 'Show password',
+    hidePassword: 'Hide password',
     forgotPassword: 'Forgot password?',
     loginSubmit: 'Sign in',
     loginSubmitting: 'Signing in…',
@@ -99,4 +120,5 @@ export const enAccountStrings = {
     errLoginFailed: 'Sign-in failed. Please try again.',
     errRegisterFailed: 'Registration failed. Please try again.',
     errEmailRegistered: 'This email is already registered. Please sign in.',
+    authFeatureDisabled: 'This feature is not available yet. Please try again later.',
 } satisfies AccountStrings

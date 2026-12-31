@@ -1,5 +1,11 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
+import { APP_ICON_PLACEHOLDER_SRC } from '@/lib/app-icon-render'
+import {
+    fetchUserFileBlob,
+    isApiFilesUrl,
+    isDataUrl,
+} from '@/lib/file-api'
 import type { AppProject } from '@/lib/project-types'
 
 export type PackAndroidResult = {
@@ -49,10 +55,14 @@ export class PackApiError extends Error {
     }
 }
 
-async function blobOrUrlToDataUrl(value: string): Promise<string> {
-    if (value.startsWith('data:')) return value
-    const res = await fetch(value)
-    const blob = await res.blob()
+async function blobOrUrlToDataUrl(
+    value: string,
+    appId?: string,
+): Promise<string> {
+    if (isDataUrl(value)) return value
+    const blob = isApiFilesUrl(value)
+        ? await fetchUserFileBlob(value, appId)
+        : await (await fetch(value)).blob()
     return new Promise((resolve, reject) => {
         const reader = new FileReader()
         reader.onload = () => {
@@ -64,12 +74,43 @@ async function blobOrUrlToDataUrl(value: string): Promise<string> {
     })
 }
 
+function packIconError(err: unknown): PackApiError {
+    const message =
+        err instanceof Error
+            ? err.message
+            : typeof err === 'string'
+              ? err
+              : 'failed to prepare icon'
+    return new PackApiError(message)
+}
+
+/** Next/webpack asset URL (e.g. `/_next/static/media/logo.*.webp`) — not a filesystem path. */
+function isBundledFrontendAsset(value: string): boolean {
+    return (
+        value === APP_ICON_PLACEHOLDER_SRC ||
+        value.startsWith('/_next/')
+    )
+}
+
+async function writeTempIconFromUrl(
+    value: string,
+    appId?: string,
+): Promise<string> {
+    const dataUrl = await blobOrUrlToDataUrl(value, appId)
+    return invoke<string>('write_temp_icon', {
+        dataUrl,
+        appId: appId?.trim() || null,
+    })
+}
+
 /**
- * Turn a UI icon (data URL / blob URL / file path) into a filesystem path
+ * Turn a UI icon (data URL / blob URL / file path / CDN URL) into a filesystem path
  * that Rust packers can open.
+ * Remote http(s) icons are downloaded in Rust to bypass WebView CORS.
  */
 export async function resolvePackIconPath(
     icon: string,
+    appId?: string,
 ): Promise<string | null> {
     const value = icon.trim()
     if (!value) return null
@@ -81,33 +122,60 @@ export async function resolvePackIconPath(
             return value.replace(/^file:\/\//, '')
         }
     }
+
+    if (!isTauri()) return null
+
+    const cacheAppId = appId?.trim() || null
+
+    // Bundled default / Next asset — fetch then write a temp file (do not treat as `/...` on disk).
+    if (isBundledFrontendAsset(value)) {
+        try {
+            return await writeTempIconFromUrl(value, appId)
+        } catch (err) {
+            throw packIconError(err)
+        }
+    }
+
     if (/^[a-zA-Z]:[\\/]/.test(value) || value.startsWith('/')) {
         return value
     }
 
-    if (!isTauri()) return null
+    // Public CDN / external URL — native HTTP, no CORS.
+    if (
+        !isApiFilesUrl(value) &&
+        (value.startsWith('http://') || value.startsWith('https://'))
+    ) {
+        try {
+            return await invoke<string>('download_temp_icon', {
+                url: value,
+                appId: cacheAppId,
+            })
+        } catch (err) {
+            throw packIconError(err)
+        }
+    }
 
     if (
         value.startsWith('data:') ||
         value.startsWith('blob:') ||
-        value.startsWith('http://') ||
-        value.startsWith('https://')
+        isApiFilesUrl(value)
     ) {
         try {
-            const dataUrl = await blobOrUrlToDataUrl(value)
-            return await invoke<string>('write_temp_icon', { dataUrl })
+            return await writeTempIconFromUrl(value, appId)
         } catch (err) {
-            const message =
-                err instanceof Error
-                    ? err.message
-                    : typeof err === 'string'
-                      ? err
-                      : 'failed to prepare icon'
-            throw new PackApiError(message)
+            throw packIconError(err)
         }
     }
 
     return null
+}
+
+/** Packers use the UI default logo when the project has no custom icon. */
+async function resolveProjectPackIcon(
+    project: AppProject,
+): Promise<string | null> {
+    const icon = (project.iconPath ?? '').trim() || APP_ICON_PLACEHOLDER_SRC
+    return (await resolvePackIconPath(icon, project.id)) ?? null
 }
 
 export async function packAndroid(
@@ -120,8 +188,7 @@ export async function packAndroid(
     }
 
     try {
-        const iconPath =
-            (await resolvePackIconPath(project.iconPath ?? '')) ?? null
+        const iconPath = await resolveProjectPackIcon(project)
         return await invoke<PackAndroidResult>('pack_android', {
             project: { ...project, iconPath },
         })
@@ -147,8 +214,7 @@ export async function packMacos(
     }
 
     try {
-        const iconPath =
-            (await resolvePackIconPath(project.iconPath ?? '')) ?? null
+        const iconPath = await resolveProjectPackIcon(project)
         return await invoke<PackMacosResult>('pack_macos', {
             project: { ...project, iconPath },
         })
@@ -172,8 +238,7 @@ export async function packIos(project: AppProject): Promise<PackIosResult> {
     }
 
     try {
-        const iconPath =
-            (await resolvePackIconPath(project.iconPath ?? '')) ?? null
+        const iconPath = await resolveProjectPackIcon(project)
         return await invoke<PackIosResult>('pack_ios', {
             project: { ...project, iconPath },
         })
@@ -199,8 +264,7 @@ export async function packWindows(
     }
 
     try {
-        const iconPath =
-            (await resolvePackIconPath(project.iconPath ?? '')) ?? null
+        const iconPath = await resolveProjectPackIcon(project)
         return await invoke<PackWindowsResult>('pack_windows', {
             project: { ...project, iconPath },
         })
@@ -226,8 +290,7 @@ export async function packWebclip(
     }
 
     try {
-        const iconPath =
-            (await resolvePackIconPath(project.iconPath ?? '')) ?? null
+        const iconPath = await resolveProjectPackIcon(project)
         return await invoke<PackWebclipResult>('pack_webclip', {
             project: { ...project, iconPath },
         })

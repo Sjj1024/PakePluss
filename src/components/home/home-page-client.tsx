@@ -9,15 +9,14 @@ import { ProjectCard } from '@/components/home/project-card'
 import { MessageDialog } from '@/components/message-dialog'
 import { PageShell } from '@/components/layout/page-shell'
 import { useAuthUser } from '@/hooks/use-auth-user'
-import { getAuthUser } from '@/lib/auth-token'
 import {
     createProject,
     deleteProject,
     listProjects,
     ProjectApiError,
+    syncProjectsWithCloud,
 } from '@/lib/project-api'
 import { appDetailHref } from '@/lib/app-detail-route'
-import { buildCreateProjectPayload } from '@/lib/ppconfig'
 import { migrateProjectIconsToDisk } from '@/lib/migrate-project-icons'
 import { HOME_STRINGS } from '@/locales/home'
 import {
@@ -26,7 +25,6 @@ import {
     useLocaleStore,
 } from '@/stores/locale-store'
 import {
-    mergeProjectFromApi,
     selectDeleteProject,
     selectProjects,
     selectSetProjects,
@@ -60,6 +58,10 @@ export function HomePageClient() {
         open: boolean
         message: string
     }>({ open: false, message: '' })
+    const [syncAlert, setSyncAlert] = useState<{
+        open: boolean
+        message: string
+    }>({ open: false, message: '' })
     const { user: authUser } = useAuthUser()
 
     const loadProjects = useCallback(async () => {
@@ -70,13 +72,27 @@ export function HomePageClient() {
                 useProjectStore.getState().projects.map((p) => [p.id, p]),
             )
             const { list } = await listProjects({}, { silent })
+            // Prefer richer local desktop.* / icon fields when list stub returns the same id.
             setProjects(
-                list.map((item) =>
-                    mergeProjectFromApi(
-                        item,
-                        existingById.get(String(item.id)),
-                    ),
-                ),
+                list.map((item) => {
+                    const existing = existingById.get(String(item.id))
+                    if (!existing) return item
+                    return {
+                        ...item,
+                        desktop: existing.desktop ?? item.desktop,
+                        icon: existing.icon || item.icon,
+                        iconSource: existing.iconSource || item.iconSource,
+                        launch: {
+                            ...item.launch,
+                            ...existing.launch,
+                            splashImage:
+                                existing.launch?.splashImage ||
+                                item.launch?.splashImage ||
+                                '',
+                        },
+                        window: existing.window ?? item.window,
+                    }
+                }),
             )
             await migrateProjectIconsToDisk()
         } catch (err) {
@@ -118,16 +134,14 @@ export function HomePageClient() {
         setCreateProjectError('')
 
         try {
-            const userId = getAuthUser()?.id ?? authUser?.id ?? 1
-            const payload = buildCreateProjectPayload(name, userId)
-            const { id } = await createProject({
-                name: payload.name,
-                show_name: payload.show_name,
-                app_id: payload.app_id,
-                config: payload.config,
-            })
+            const { id } = await createProject(
+                {
+                    showName: name.trim(),
+                },
+                { silent: true },
+            )
             setCreateDialogOpen(false)
-            router.push(appDetailHref(String(id)))
+            router.push(appDetailHref(id))
         } catch (err) {
             setCreateProjectError(
                 err instanceof ProjectApiError
@@ -143,6 +157,23 @@ export function HomePageClient() {
         router.push(appDetailHref(project.id))
     }
 
+    async function handleSyncProjects() {
+        try {
+            await syncProjectsWithCloud()
+            setProjectsLoadError('')
+        } catch (err) {
+            setSyncAlert({
+                open: true,
+                message:
+                    err instanceof ProjectApiError
+                        ? err.message
+                        : err instanceof Error && err.message
+                          ? err.message
+                          : t.syncProjectsFailed,
+            })
+        }
+    }
+
     function handleRequestDelete(project: Project) {
         setDeleteTarget(project)
     }
@@ -151,7 +182,7 @@ export function HomePageClient() {
         if (!deleteTarget || isDeleting) return
         setIsDeleting(true)
         try {
-            await deleteProject(deleteTarget.id)
+            await deleteProject(deleteTarget.id, { silent: true })
             removeProjectFromStore(deleteTarget.id)
             setDeleteTarget(null)
         } catch (err) {
@@ -227,9 +258,12 @@ export function HomePageClient() {
                             key={project.id}
                             project={project}
                             labels={{
+                                syncProjects: t.syncProjects,
                                 editProject: t.editProject,
                                 deleteProject: t.deleteProject,
+                                defaultDescription: t.defaultProjectDesc,
                             }}
+                            onSync={() => void handleSyncProjects()}
                             onEdit={handleEditProject}
                             onDelete={handleRequestDelete}
                         />
@@ -281,6 +315,14 @@ export function HomePageClient() {
                 confirmLabel={t.confirm}
                 onClose={() => setDeleteAlert({ open: false, message: '' })}
                 onConfirm={() => setDeleteAlert({ open: false, message: '' })}
+            />
+
+            <MessageDialog
+                open={syncAlert.open}
+                message={syncAlert.message}
+                confirmLabel={t.confirm}
+                onClose={() => setSyncAlert({ open: false, message: '' })}
+                onConfirm={() => setSyncAlert({ open: false, message: '' })}
             />
         </PageShell>
     )

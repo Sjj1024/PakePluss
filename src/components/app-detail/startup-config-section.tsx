@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState, type ChangeEvent } from 'react'
 import {
+    formCheckboxClass,
     formInputClass,
     formLabelClass,
 } from '@/components/app-detail/form-field-styles'
@@ -65,6 +66,9 @@ export type StartupConfigLabels = {
 
 type StartupConfigSectionProps = {
     labels: StartupConfigLabels
+    /** When true, all controls cannot be changed. */
+    disabled?: boolean
+    disabledTitle?: string
 }
 
 const cardClass =
@@ -72,9 +76,6 @@ const cardClass =
 
 const cardTitleClass =
     'text-base font-semibold tracking-tight text-zinc-900 dark:text-white'
-
-const checkboxClass =
-    'h-4 w-4 shrink-0 rounded border-zinc-300 text-blue-600 focus:ring-blue-500/30 dark:border-zinc-600'
 
 function readImageAsDataUrl(file: File): Promise<string> {
     return new Promise((resolve, reject) => {
@@ -116,7 +117,11 @@ function SplashPlaceholderIcon({ className }: { className?: string }) {
  * Startup config UI matching Android「启动配置」: splash + auth mode/theme/style
  * + auth copy fields. Local state only (UI scaffold until pack wiring).
  */
-export function StartupConfigSection({ labels }: StartupConfigSectionProps) {
+export function StartupConfigSection({
+    labels,
+    disabled = false,
+    disabledTitle,
+}: StartupConfigSectionProps) {
     const splashInputId = useId()
     const splashInputRef = useRef<HTMLInputElement>(null)
 
@@ -152,6 +157,7 @@ export function StartupConfigSection({ labels }: StartupConfigSectionProps) {
     ]
 
     async function handleSplashChange(event: ChangeEvent<HTMLInputElement>) {
+        if (disabled) return
         const file = event.target.files?.[0]
         event.target.value = ''
         if (!file || !file.type.startsWith('image/')) return
@@ -160,6 +166,7 @@ export function StartupConfigSection({ labels }: StartupConfigSectionProps) {
     }
 
     function clearSplash() {
+        if (disabled) return
         setSplashImage('')
     }
 
@@ -176,14 +183,22 @@ export function StartupConfigSection({ labels }: StartupConfigSectionProps) {
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                         <label
                             htmlFor="startup-splash-enabled"
-                            className="flex shrink-0 cursor-pointer items-center gap-2.5 rounded-xl px-2 py-2.5 hover:bg-zinc-50 dark:hover:bg-zinc-800/60"
+                            title={disabled ? disabledTitle : undefined}
+                            className={`flex shrink-0 items-center gap-2.5 rounded-xl px-2 py-2.5 ${
+                                disabled
+                                    ? 'cursor-not-allowed opacity-60'
+                                    : 'cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800/60'
+                            }`}
                         >
                             <input
                                 id="startup-splash-enabled"
                                 type="checkbox"
-                                className={checkboxClass}
+                                className={formCheckboxClass}
                                 checked={splashEnabled}
-                                onChange={(e) => setSplashEnabled(e.target.checked)}
+                                disabled={disabled}
+                                onChange={(e) =>
+                                    setSplashEnabled(e.target.checked)
+                                }
                             />
                             <span className="min-w-0 text-sm text-zinc-800 dark:text-zinc-200">
                                 {labels.splashEnabled}
@@ -191,7 +206,9 @@ export function StartupConfigSection({ labels }: StartupConfigSectionProps) {
                         </label>
 
                         <div className="flex min-w-0 flex-1 items-center gap-3 sm:justify-end">
-                            <span className={`${formLabelClass} shrink-0`}>
+                            <span
+                                className={`${formLabelClass} shrink-0${disabled ? ' opacity-60' : ''}`}
+                            >
                                 {labels.splashImage}
                             </span>
                             <input
@@ -200,6 +217,7 @@ export function StartupConfigSection({ labels }: StartupConfigSectionProps) {
                                 type="file"
                                 accept="image/png,image/jpeg,image/webp"
                                 className="sr-only"
+                                disabled={disabled}
                                 onChange={handleSplashChange}
                             />
                             <button
@@ -208,9 +226,12 @@ export function StartupConfigSection({ labels }: StartupConfigSectionProps) {
                                     splashImage
                                         ? 'bg-zinc-100 dark:bg-zinc-950'
                                         : 'bg-zinc-100 text-zinc-400 dark:bg-zinc-800 dark:text-zinc-500'
-                                }`}
+                                } ${disabled ? 'cursor-not-allowed opacity-60' : ''}`}
                                 aria-label={labels.splashUpload}
-                                title={labels.splashHint}
+                                title={
+                                    disabled ? disabledTitle : labels.splashHint
+                                }
+                                disabled={disabled}
                                 onClick={() => splashInputRef.current?.click()}
                             >
                                 {splashImage ? (
@@ -226,7 +247,11 @@ export function StartupConfigSection({ labels }: StartupConfigSectionProps) {
                             {splashImage ? (
                                 <button
                                     type="button"
-                                    className="shrink-0 text-sm font-medium text-red-600 transition-colors hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
+                                    className="shrink-0 text-sm font-medium text-red-600 transition-colors hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-60 dark:text-red-400 dark:hover:text-red-300"
+                                    disabled={disabled}
+                                    title={
+                                        disabled ? disabledTitle : undefined
+                                    }
                                     onClick={clearSplash}
                                 >
                                     {labels.splashClear}
@@ -239,7 +264,7 @@ export function StartupConfigSection({ labels }: StartupConfigSectionProps) {
                         <div className="flex flex-col gap-2">
                             <label
                                 htmlFor="startup-splash-duration"
-                                className={formLabelClass}
+                                className={`${formLabelClass}${disabled ? ' opacity-60' : ''}`}
                             >
                                 {labels.splashDurationLabel}
                             </label>
@@ -264,6 +289,10 @@ export function StartupConfigSection({ labels }: StartupConfigSectionProps) {
                                         labels.splashDurationPlaceholder
                                     }
                                     autoComplete="off"
+                                    disabled={disabled}
+                                    title={
+                                        disabled ? disabledTitle : undefined
+                                    }
                                 />
                                 <span className="shrink-0 text-sm text-zinc-500 dark:text-zinc-400">
                                     {labels.splashDurationUnit}
@@ -273,7 +302,7 @@ export function StartupConfigSection({ labels }: StartupConfigSectionProps) {
                         <div className="flex flex-col gap-2">
                             <label
                                 htmlFor="startup-splash-click-url"
-                                className={formLabelClass}
+                                className={`${formLabelClass}${disabled ? ' opacity-60' : ''}`}
                             >
                                 {labels.splashClickUrlLabel}
                             </label>
@@ -288,6 +317,10 @@ export function StartupConfigSection({ labels }: StartupConfigSectionProps) {
                                 className={formInputClass}
                                 placeholder={labels.splashClickUrlPlaceholder}
                                 autoComplete="off"
+                                disabled={disabled}
+                                title={
+                                    disabled ? disabledTitle : undefined
+                                }
                             />
                         </div>
                     </div>
@@ -297,39 +330,48 @@ export function StartupConfigSection({ labels }: StartupConfigSectionProps) {
             <section className={cardClass}>
                 <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
                     <div className="flex flex-col gap-2">
-                        <span className={formLabelClass}>
+                        <span
+                            className={`${formLabelClass}${disabled ? ' opacity-60' : ''}`}
+                        >
                             {labels.authModeLabel}
                         </span>
                         <FormSingleSelect
                             aria-label={labels.authModeLabel}
                             options={authModeOptions}
                             value={authMode}
+                            disabled={disabled}
                             onChange={(value) =>
                                 setAuthMode(value as StartupAuthModeKey)
                             }
                         />
                     </div>
                     <div className="flex flex-col gap-2">
-                        <span className={formLabelClass}>
+                        <span
+                            className={`${formLabelClass}${disabled ? ' opacity-60' : ''}`}
+                        >
                             {labels.authThemeLabel}
                         </span>
                         <FormSingleSelect
                             aria-label={labels.authThemeLabel}
                             options={authThemeOptions}
                             value={authTheme}
+                            disabled={disabled}
                             onChange={(value) =>
                                 setAuthTheme(value as StartupAuthThemeKey)
                             }
                         />
                     </div>
                     <div className="flex flex-col gap-2">
-                        <span className={formLabelClass}>
+                        <span
+                            className={`${formLabelClass}${disabled ? ' opacity-60' : ''}`}
+                        >
                             {labels.passwordStyleLabel}
                         </span>
                         <FormSingleSelect
                             aria-label={labels.passwordStyleLabel}
                             options={passwordStyleOptions}
                             value={passwordStyle}
+                            disabled={disabled}
                             onChange={(value) =>
                                 setPasswordStyle(
                                     value as StartupPasswordStyleKey,
@@ -345,7 +387,7 @@ export function StartupConfigSection({ labels }: StartupConfigSectionProps) {
                     <div className="flex flex-col gap-2">
                         <label
                             htmlFor="startup-auth-title"
-                            className={formLabelClass}
+                            className={`${formLabelClass}${disabled ? ' opacity-60' : ''}`}
                         >
                             {labels.authTitleLabel}
                         </label>
@@ -357,12 +399,14 @@ export function StartupConfigSection({ labels }: StartupConfigSectionProps) {
                             className={formInputClass}
                             placeholder={labels.authTitlePlaceholder}
                             autoComplete="off"
+                            disabled={disabled}
+                            title={disabled ? disabledTitle : undefined}
                         />
                     </div>
                     <div className="flex flex-col gap-2">
                         <label
                             htmlFor="startup-password-placeholder"
-                            className={formLabelClass}
+                            className={`${formLabelClass}${disabled ? ' opacity-60' : ''}`}
                         >
                             {labels.passwordPlaceholderLabel}
                         </label>
@@ -376,12 +420,14 @@ export function StartupConfigSection({ labels }: StartupConfigSectionProps) {
                             className={formInputClass}
                             placeholder={labels.passwordPlaceholderHint}
                             autoComplete="off"
+                            disabled={disabled}
+                            title={disabled ? disabledTitle : undefined}
                         />
                     </div>
                     <div className="flex flex-col gap-2">
                         <label
                             htmlFor="startup-default-password"
-                            className={formLabelClass}
+                            className={`${formLabelClass}${disabled ? ' opacity-60' : ''}`}
                         >
                             {labels.defaultPasswordLabel}
                         </label>
@@ -393,12 +439,14 @@ export function StartupConfigSection({ labels }: StartupConfigSectionProps) {
                             className={formInputClass}
                             placeholder={labels.defaultPasswordPlaceholder}
                             autoComplete="new-password"
+                            disabled={disabled}
+                            title={disabled ? disabledTitle : undefined}
                         />
                     </div>
                     <div className="flex flex-col gap-2">
                         <label
                             htmlFor="startup-auth-button"
-                            className={formLabelClass}
+                            className={`${formLabelClass}${disabled ? ' opacity-60' : ''}`}
                         >
                             {labels.authButtonLabel}
                         </label>
@@ -410,12 +458,14 @@ export function StartupConfigSection({ labels }: StartupConfigSectionProps) {
                             className={formInputClass}
                             placeholder={labels.authButtonPlaceholder}
                             autoComplete="off"
+                            disabled={disabled}
+                            title={disabled ? disabledTitle : undefined}
                         />
                     </div>
                     <div className="flex flex-col gap-2">
                         <label
                             htmlFor="startup-auth-hint"
-                            className={formLabelClass}
+                            className={`${formLabelClass}${disabled ? ' opacity-60' : ''}`}
                         >
                             {labels.authHintLabel}
                         </label>
@@ -427,12 +477,14 @@ export function StartupConfigSection({ labels }: StartupConfigSectionProps) {
                             className={formInputClass}
                             placeholder={labels.authHintPlaceholder}
                             autoComplete="off"
+                            disabled={disabled}
+                            title={disabled ? disabledTitle : undefined}
                         />
                     </div>
                     <div className="flex flex-col gap-2">
                         <label
                             htmlFor="startup-auth-error"
-                            className={formLabelClass}
+                            className={`${formLabelClass}${disabled ? ' opacity-60' : ''}`}
                         >
                             {labels.authErrorLabel}
                         </label>
@@ -444,6 +496,8 @@ export function StartupConfigSection({ labels }: StartupConfigSectionProps) {
                             className={formInputClass}
                             placeholder={labels.authErrorPlaceholder}
                             autoComplete="off"
+                            disabled={disabled}
+                            title={disabled ? disabledTitle : undefined}
                         />
                     </div>
                 </div>
@@ -451,3 +505,4 @@ export function StartupConfigSection({ labels }: StartupConfigSectionProps) {
         </div>
     )
 }
+

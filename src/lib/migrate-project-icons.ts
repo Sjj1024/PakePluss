@@ -10,7 +10,14 @@ export async function migrateProjectIconsToDisk(): Promise<void> {
     if (!isTauri()) return
 
     const { projects, setProjects } = useProjectStore.getState()
-    if (!projects.some((p) => isDataUrl(p.icon) || isDataUrl(p.iconSource))) {
+    if (
+        !projects.some(
+            (p) =>
+                isDataUrl(p.icon) ||
+                isDataUrl(p.iconSource) ||
+                isDataUrl(p.launch.splashImage),
+        )
+    ) {
         return
     }
 
@@ -18,19 +25,27 @@ export async function migrateProjectIconsToDisk(): Promise<void> {
     let changed = false
 
     for (const project of projects) {
-        if (!isDataUrl(project.icon) && !isDataUrl(project.iconSource)) {
+        const source = project.iconSource
+        if (
+            !isDataUrl(project.icon) &&
+            !isDataUrl(source) &&
+            !isDataUrl(project.launch.splashImage)
+        ) {
             next.push(project)
             continue
         }
         try {
-            const folder = `migrated/${project.id}`
             const { icon, iconSource } = await resolveIconPair(
                 project.icon,
-                project.iconSource,
-                folder,
+                source,
+                project.id,
             )
             changed = true
-            next.push({ ...project, icon, iconSource })
+            next.push({
+                ...project,
+                icon,
+                iconSource,
+            })
         } catch (err) {
             console.error('migrate project icon failed', project.id, err)
             next.push(project)

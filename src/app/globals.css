@@ -95,3 +95,55 @@ html[data-tauri='true'] [contenteditable='true'] {
     user-select: text;
     -webkit-user-select: text;
 }
+
+/*
+ * Custom-drawn checkboxes. Native macOS/WKWebView controls desaturate to a
+ * gray tick when the window is inactive (e.g. after Preview takes focus).
+ */
+.form-checkbox {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 1rem;
+    height: 1rem;
+    margin: 0;
+    flex-shrink: 0;
+    border: 1px solid #d4d4d8;
+    border-radius: 0.25rem;
+    background-color: #fff;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: 100% 100%;
+    vertical-align: middle;
+}
+
+.form-checkbox:checked {
+    border-color: #2563eb;
+    background-color: #2563eb;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M3.6 8.2 6.5 11.1 12.4 4.9' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+.form-checkbox:indeterminate {
+    border-color: #2563eb;
+    background-color: #2563eb;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M4 8h8' stroke='%23fff' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+.form-checkbox:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgb(59 130 246 / 0.3);
+}
+
+.form-checkbox:disabled {
+    cursor: not-allowed;
+}
+
+html.dark .form-checkbox {
+    border-color: #4b5263;
+    background-color: #282c34;
+}
+
+html.dark .form-checkbox:checked,
+html.dark .form-checkbox:indeterminate {
+    border-color: #2563eb;
+    background-color: #2563eb;
+}
