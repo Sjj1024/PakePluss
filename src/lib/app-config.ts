@@ -106,7 +106,21 @@ export type WebclipConfig = {
     webClipRemovable: boolean
     webClipOrganization: string
     webClipDescription: string
+    /** ISO-8601; empty omits `PayloadExpirationDate` (never expires). */
+    webClipExpirationDate: string
+    /** Seconds until auto-removal; `0` omits `DurationUntilRemoval`. */
+    webClipDurationUntilRemoval: number
+    /** Empty omits `ConsentText`. */
+    webClipConsentText: string
+    /** `User` | `System`; empty omits `PayloadScope`. */
+    webClipPayloadScope: string
+    /** ISO-8601; empty omits `RemovalDate` (no scheduled removal). */
+    webClipRemovalDate: string
 }
+
+export const WEBCLIP_PAYLOAD_SCOPES = ['', 'User', 'System'] as const
+
+export type WebclipPayloadScope = (typeof WEBCLIP_PAYLOAD_SCOPES)[number]
 
 export type DesktopConfig = {
     tauriApi: boolean
@@ -251,10 +265,61 @@ export function createDefaultMobileConfig(
     return { ...APP_CONFIG_DEFAULTS.mobile, ...overrides }
 }
 
+export function normalizeWebclipPayloadScope(
+    raw: unknown,
+): WebclipPayloadScope {
+    const value = optString(raw).trim()
+    return value === 'User' || value === 'System' ? value : ''
+}
+
+/** Non-positive / invalid duration means omit auto-removal. */
+export function normalizeWebclipDurationUntilRemoval(raw: unknown): number {
+    const n = Number(raw)
+    if (!Number.isFinite(n) || n <= 0) return 0
+    return n
+}
+
 export function createDefaultWebclipConfig(
     overrides: Partial<WebclipConfig> = {},
 ): WebclipConfig {
-    return { ...APP_CONFIG_DEFAULTS.webclip, ...overrides }
+    const base = APP_CONFIG_DEFAULTS.webclip
+    return {
+        webClipFullScreen: optBool(
+            overrides.webClipFullScreen,
+            base.webClipFullScreen,
+        ),
+        webClipRemovable: optBool(
+            overrides.webClipRemovable,
+            base.webClipRemovable,
+        ),
+        webClipOrganization: optString(
+            overrides.webClipOrganization,
+            base.webClipOrganization,
+        ),
+        webClipDescription: optString(
+            overrides.webClipDescription,
+            base.webClipDescription,
+        ),
+        webClipExpirationDate: optString(
+            overrides.webClipExpirationDate,
+            base.webClipExpirationDate,
+        ).trim(),
+        webClipDurationUntilRemoval: normalizeWebclipDurationUntilRemoval(
+            overrides.webClipDurationUntilRemoval ??
+                base.webClipDurationUntilRemoval,
+        ),
+        webClipConsentText: optString(
+            overrides.webClipConsentText,
+            base.webClipConsentText,
+        ),
+        webClipPayloadScope: normalizeWebclipPayloadScope(
+            overrides.webClipPayloadScope ?? base.webClipPayloadScope,
+        ),
+        webClipRemovalDate: optString(
+            overrides.webClipRemovalDate,
+            base.webClipRemovalDate,
+        ).trim(),
+    }
 }
 
 export function createDefaultWindowConfig(
@@ -485,6 +550,33 @@ export function normalizeSplashDurationMs(raw: unknown): number {
 /** Cache / disk suffix so splash files never overwrite the app icon. */
 export function splashCacheAppId(appId: string): string {
     return `${appId.trim()}_splash`
+}
+
+const DATE_INPUT_PATTERN = /^\d{4}-\d{2}-\d{2}$/
+
+function pad2(n: number): string {
+    return String(n).padStart(2, '0')
+}
+
+/** `YYYY-MM-DD` → ISO-8601 UTC at local midnight; empty stays empty. */
+export function dateInputToIso(localDate: string): string {
+    const trimmed = localDate.trim()
+    if (!trimmed) return ''
+    // Date-only strings parse as UTC; pin midnight to the local calendar day.
+    const date = DATE_INPUT_PATTERN.test(trimmed)
+        ? new Date(`${trimmed}T00:00:00`)
+        : new Date(trimmed)
+    return Number.isNaN(date.getTime()) ? '' : date.toISOString()
+}
+
+/** ISO-8601 → `YYYY-MM-DD` in the current timezone; invalid stays empty. */
+export function isoToDateInput(iso: string): string {
+    const trimmed = iso.trim()
+    if (!trimmed) return ''
+    if (DATE_INPUT_PATTERN.test(trimmed)) return trimmed
+    const date = new Date(trimmed)
+    if (Number.isNaN(date.getTime())) return ''
+    return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`
 }
 
 /** Prepend https:// when the user omits a scheme (empty stays empty). */

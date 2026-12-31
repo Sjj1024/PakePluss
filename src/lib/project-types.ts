@@ -92,6 +92,11 @@ export type AppProject = {
     webClipRemovable: boolean
     webClipOrganization: string
     webClipDescription: string
+    webClipExpirationDate: string
+    webClipDurationUntilRemoval: number
+    webClipConsentText: string
+    webClipPayloadScope: string
+    webClipRemovalDate: string
     injectJs: string
     sourceType: string
     htmlDir: string

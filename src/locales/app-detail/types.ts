@@ -205,6 +205,20 @@ export type AppDetailStrings = {
     phoneWebClipOrgNamePlaceholder: string
     phoneWebClipDesc: string
     phoneWebClipDescPlaceholder: string
+    phoneWebClipExpirationDate: string
+    phoneWebClipExpirationDateHint: string
+    phoneWebClipDurationUntilRemoval: string
+    phoneWebClipDurationUntilRemovalPlaceholder: string
+    phoneWebClipDurationUntilRemovalHint: string
+    phoneWebClipConsentText: string
+    phoneWebClipConsentTextPlaceholder: string
+    phoneWebClipPayloadScope: string
+    phoneWebClipPayloadScopeUnset: string
+    phoneWebClipPayloadScopeUser: string
+    phoneWebClipPayloadScopeSystem: string
+    phoneWebClipRemovalDate: string
+    phoneWebClipRemovalDateHint: string
+    phoneWebClipClearDate: string
     desktopSettingsTab: string
     desktopFeaturesTitle: string
     desktopWindowOptionsTitle: string

@@ -3,7 +3,6 @@
 import { useState } from 'react'
 import {
     formCheckboxClass,
-    formInputClass,
     formLabelClass,
 } from '@/components/app-detail/form-field-styles'
 import { FormSingleSelect } from '@/components/app-detail/form-single-select'
@@ -54,14 +53,7 @@ export type PhoneConfigLabels = {
     safeAreaOptions: Record<PhoneSafeAreaKey, string>
     orientationOptions: Record<PhoneOrientationKey, string>
     permissionsTitle: string
-    webClipTitle: string
     permissions: Record<PhonePermissionKey, string>
-    webClipFullscreen: string
-    webClipAllowDelete: string
-    webClipOrgName: string
-    webClipOrgNamePlaceholder: string
-    webClipDesc: string
-    webClipDescPlaceholder: string
 }
 
 type PhoneConfigSectionProps = {
@@ -70,7 +62,7 @@ type PhoneConfigSectionProps = {
     orientation: string
     onSafeAreaChange: (value: PhoneSafeAreaKey) => void
     onOrientationChange: (value: PhoneOrientationKey) => void
-    /** Permission / WebClip controls stay local-only until those features ship. */
+    /** Permission checkboxes stay local-only until those features ship. */
     disabled?: boolean
     disabledTitle?: string
 }
@@ -150,10 +142,6 @@ export function PhoneConfigSection({
     disabledTitle,
 }: PhoneConfigSectionProps) {
     const [permissions, setPermissions] = useState(createDefaultPermissions)
-    const [webClipFullscreen, setWebClipFullscreen] = useState(false)
-    const [webClipAllowDelete, setWebClipAllowDelete] = useState(true)
-    const [orgName, setOrgName] = useState('')
-    const [webClipDesc, setWebClipDesc] = useState('')
     const safeAreaValue = normalizePhoneSafeArea(safeArea)
     const orientationValue = normalizePhoneOrientation(orientation)
 
@@ -228,76 +216,6 @@ export function PhoneConfigSection({
                             onChange={(next) => setPermission(key, next)}
                         />
                     ))}
-                </div>
-            </section>
-
-            <section
-                className={cardClass}
-                aria-labelledby="phone-webclip-title"
-            >
-                <h3 id="phone-webclip-title" className={cardTitleClass}>
-                    {labels.webClipTitle}
-                </h3>
-                <div className="mt-4 flex flex-col gap-5">
-                    <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
-                        <PermissionRow
-                            id="webclip-fullscreen"
-                            label={labels.webClipFullscreen}
-                            checked={webClipFullscreen}
-                            disabled={disabled}
-                            disabledTitle={disabledTitle}
-                            onChange={setWebClipFullscreen}
-                        />
-                        <PermissionRow
-                            id="webclip-allow-delete"
-                            label={labels.webClipAllowDelete}
-                            checked={webClipAllowDelete}
-                            disabled={disabled}
-                            disabledTitle={disabledTitle}
-                            onChange={setWebClipAllowDelete}
-                        />
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-                        <div className="flex flex-col gap-2">
-                            <label
-                                htmlFor="webclip-org-name"
-                                className={`${formLabelClass}${disabled ? ' opacity-60' : ''}`}
-                            >
-                                {labels.webClipOrgName}
-                            </label>
-                            <input
-                                id="webclip-org-name"
-                                type="text"
-                                value={orgName}
-                                onChange={(e) => setOrgName(e.target.value)}
-                                className={formInputClass}
-                                placeholder={labels.webClipOrgNamePlaceholder}
-                                autoComplete="off"
-                                disabled={disabled}
-                                title={disabled ? disabledTitle : undefined}
-                            />
-                        </div>
-                        <div className="flex flex-col gap-2">
-                            <label
-                                htmlFor="webclip-desc"
-                                className={`${formLabelClass}${disabled ? ' opacity-60' : ''}`}
-                            >
-                                {labels.webClipDesc}
-                            </label>
-                            <input
-                                id="webclip-desc"
-                                type="text"
-                                value={webClipDesc}
-                                onChange={(e) => setWebClipDesc(e.target.value)}
-                                className={formInputClass}
-                                placeholder={labels.webClipDescPlaceholder}
-                                autoComplete="off"
-                                disabled={disabled}
-                                title={disabled ? disabledTitle : undefined}
-                            />
-                        </div>
-                    </div>
                 </div>
             </section>
         </div>

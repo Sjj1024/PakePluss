@@ -36,6 +36,10 @@ import {
     type PhoneSafeAreaKey,
 } from '@/components/app-detail/phone-config-section'
 import {
+    WebclipConfigSection,
+    type WebclipConfigLabels,
+} from '@/components/app-detail/webclip-config-section'
+import {
     DesktopConfigSection,
     type DesktopConfigLabels,
     type DesktopWindowOptionKey,
@@ -92,11 +96,13 @@ import {
 import { pickLocalDirectory } from '@/lib/pick-directory'
 import { useTauriDesktop } from '@/hooks/use-tauri-desktop'
 import {
+    createDefaultWebclipConfig,
     DEFAULT_SPLASH_DURATION_MS,
     normalizeAppConfig,
     normalizeSplashDurationMs,
     splashCacheAppId,
     type AppConfig,
+    type WebclipConfig,
 } from '@/lib/app-config'
 import type { AppProject } from '@/lib/project-types'
 import {
@@ -216,6 +222,7 @@ type FormSnapshotInput = {
     splashImage: string
     splashDurationMs: number
     splashClickUrl: string
+    webclip: WebclipConfig
 }
 
 function resolveWindowMode(raw: string): WindowMode {
@@ -250,6 +257,7 @@ function buildFormSnapshot(input: FormSnapshotInput): string {
         splashImage: input.splashImage,
         splashDurationMs: input.splashDurationMs,
         splashClickUrl: input.splashClickUrl.trim(),
+        webclip: createDefaultWebclipConfig(input.webclip),
     })
 }
 
@@ -285,6 +293,7 @@ function buildLocalPackProject(input: {
     splashImage: string
     splashDurationMs: number
     splashClickUrl: string
+    webclip: WebclipConfig
 }): AppProject {
     const now = Date.now()
     const htmlDir = input.htmlDir.trim()
@@ -308,10 +317,17 @@ function buildLocalPackProject(input: {
         windowHeight: 800,
         safeArea: normalizePhoneSafeArea(input.safeArea),
         orientation: normalizePhoneOrientation(input.orientation),
-        webClipFullScreen: true,
-        webClipRemovable: true,
-        webClipOrganization: '',
-        webClipDescription: input.description,
+        webClipFullScreen: input.webclip.webClipFullScreen,
+        webClipRemovable: input.webclip.webClipRemovable,
+        webClipOrganization: input.webclip.webClipOrganization.trim(),
+        webClipDescription:
+            input.webclip.webClipDescription.trim() || input.description,
+        webClipExpirationDate: input.webclip.webClipExpirationDate.trim(),
+        webClipDurationUntilRemoval:
+            input.webclip.webClipDurationUntilRemoval,
+        webClipConsentText: input.webclip.webClipConsentText.trim(),
+        webClipPayloadScope: input.webclip.webClipPayloadScope,
+        webClipRemovalDate: input.webclip.webClipRemovalDate.trim(),
         injectJs: '',
         sourceType: htmlDir ? 'html' : 'url',
         htmlDir,
@@ -542,7 +558,6 @@ function phoneConfigLabels(t: AppDetailStrings): PhoneConfigLabels {
             landscape: t.phoneOrientationLandscape,
         },
         permissionsTitle: t.phonePermissionsTitle,
-        webClipTitle: t.phoneWebClipTitle,
         permissions: {
             networkAccess: t.phonePermNetworkAccess,
             downloadFiles: t.phonePermDownloadFiles,
@@ -565,12 +580,33 @@ function phoneConfigLabels(t: AppDetailStrings): PhoneConfigLabels {
             bootAutoStart: t.phonePermBootAutoStart,
             swipeBack: t.phonePermSwipeBack,
         },
-        webClipFullscreen: t.phoneWebClipFullscreen,
-        webClipAllowDelete: t.phoneWebClipAllowDelete,
-        webClipOrgName: t.phoneWebClipOrgName,
-        webClipOrgNamePlaceholder: t.phoneWebClipOrgNamePlaceholder,
-        webClipDesc: t.phoneWebClipDesc,
-        webClipDescPlaceholder: t.phoneWebClipDescPlaceholder,
+    }
+}
+
+function webclipConfigLabels(t: AppDetailStrings): WebclipConfigLabels {
+    return {
+        title: t.phoneWebClipTitle,
+        fullscreen: t.phoneWebClipFullscreen,
+        allowDelete: t.phoneWebClipAllowDelete,
+        orgName: t.phoneWebClipOrgName,
+        orgNamePlaceholder: t.phoneWebClipOrgNamePlaceholder,
+        desc: t.phoneWebClipDesc,
+        descPlaceholder: t.phoneWebClipDescPlaceholder,
+        expirationDate: t.phoneWebClipExpirationDate,
+        expirationDateHint: t.phoneWebClipExpirationDateHint,
+        durationUntilRemoval: t.phoneWebClipDurationUntilRemoval,
+        durationUntilRemovalPlaceholder:
+            t.phoneWebClipDurationUntilRemovalPlaceholder,
+        durationUntilRemovalHint: t.phoneWebClipDurationUntilRemovalHint,
+        consentText: t.phoneWebClipConsentText,
+        consentTextPlaceholder: t.phoneWebClipConsentTextPlaceholder,
+        payloadScope: t.phoneWebClipPayloadScope,
+        payloadScopeUnset: t.phoneWebClipPayloadScopeUnset,
+        payloadScopeUser: t.phoneWebClipPayloadScopeUser,
+        payloadScopeSystem: t.phoneWebClipPayloadScopeSystem,
+        removalDate: t.phoneWebClipRemovalDate,
+        removalDateHint: t.phoneWebClipRemovalDateHint,
+        clearDate: t.phoneWebClipClearDate,
     }
 }
 
@@ -755,6 +791,9 @@ export function AppDetailPageClient() {
         DEFAULT_SPLASH_DURATION_MS,
     )
     const [splashClickUrl, setSplashClickUrl] = useState('')
+    const [webclip, setWebclip] = useState<WebclipConfig>(
+        createDefaultWebclipConfig(),
+    )
     const [icon, setIcon] = useState('')
     const [iconSource, setIconSource] = useState('')
     const iconDisplaySrc = useIconSrc(icon, id)
@@ -818,6 +857,7 @@ export function AppDetailPageClient() {
         splashImage,
         splashDurationMs,
         splashClickUrl,
+        webclip,
         project,
         authUserId: authUser?.id as number | string | undefined,
     })
@@ -848,6 +888,7 @@ export function AppDetailPageClient() {
         splashImage,
         splashDurationMs,
         splashClickUrl,
+        webclip,
         project,
         authUserId: authUser?.id,
     }
@@ -930,6 +971,7 @@ export function AppDetailPageClient() {
             project.launch.splashDurationMs,
         )
         const nextSplashClickUrl = project.launch.splashClickUrl
+        const nextWebclip = createDefaultWebclipConfig(project.webclip)
 
         setShowName(project.showName)
         setIsAppPublic(false)
@@ -955,6 +997,7 @@ export function AppDetailPageClient() {
         setSplashImage(nextSplashImage)
         setSplashDurationMs(nextSplashDurationMs)
         setSplashClickUrl(nextSplashClickUrl)
+        setWebclip(nextWebclip)
         setWindowMode(nextWindowMode)
         setWindowWidth(win.width)
         setWindowHeight(win.height)
@@ -989,6 +1032,7 @@ export function AppDetailPageClient() {
             splashImage: nextSplashImage,
             splashDurationMs: nextSplashDurationMs,
             splashClickUrl: nextSplashClickUrl,
+            webclip: nextWebclip,
         })
 
         const timer = window.setTimeout(() => {
@@ -1151,6 +1195,9 @@ export function AppDetailPageClient() {
             case 'phone-config':
                 setActiveSection('phone-config')
                 break
+            case 'unsigned-config':
+                setActiveSection('unsigned-config')
+                break
             case 'script-editor':
                 setActiveSection('script-editor')
                 break
@@ -1178,6 +1225,8 @@ export function AppDetailPageClient() {
                 return t.desktopSettingsTab
             case 'phone-config':
                 return t.phoneConfigTab
+            case 'unsigned-config':
+                return t.phoneWebClipTitle
             case 'script-editor':
                 return t.scriptEditorTab
             case 'startup-config':
@@ -1204,6 +1253,8 @@ export function AppDetailPageClient() {
                 return t.desktopSettingsTab
             case 'phone-config':
                 return t.phoneConfigTab
+            case 'unsigned-config':
+                return t.phoneWebClipTitle
             case 'script-editor':
                 return t.scriptEditorTab
             case 'startup-config':
@@ -1413,6 +1464,7 @@ export function AppDetailPageClient() {
                     splashImage: packedSplashImage,
                     splashDurationMs,
                     splashClickUrl,
+                    webclip,
                 })
 
                 const packStore = usePackStore.getState()
@@ -1486,6 +1538,7 @@ export function AppDetailPageClient() {
                                 ),
                                 splashClickUrl: splashClickUrl.trim(),
                             },
+                            webclip,
                         })
                     )
                     setPublishDialogOpen(false)
@@ -1574,6 +1627,7 @@ export function AppDetailPageClient() {
                     splashDurationMs: nextSplashDurationMs,
                     splashClickUrl: nextSplashClickUrl,
                 },
+                webclip,
             })
 
             if (publishMode === 'mobile') {
@@ -1638,6 +1692,7 @@ export function AppDetailPageClient() {
                             splashDurationMs: nextSplashDurationMs,
                             splashClickUrl: nextSplashClickUrl,
                         },
+                        webclip,
                     })
                 )
             } else {
@@ -1692,6 +1747,7 @@ export function AppDetailPageClient() {
                             splashDurationMs: nextSplashDurationMs,
                             splashClickUrl: nextSplashClickUrl,
                         },
+                        webclip,
                     })
                 )
             }
@@ -1817,6 +1873,7 @@ export function AppDetailPageClient() {
                             splashDurationMs: nextSplashDurationMs,
                             splashClickUrl: nextSplashClickUrl,
                         },
+                        webclip: form.webclip,
                     }),
                 },
                 { silent: true },
@@ -1853,6 +1910,7 @@ export function AppDetailPageClient() {
                 splashImage: savedSplashImage,
                 splashDurationMs: nextSplashDurationMs,
                 splashClickUrl: nextSplashClickUrl,
+                webclip: form.webclip,
             }
             // Keep ref in sync before paint so coalesced/follow-up saves see CDN icon.
             formValuesRef.current = {
@@ -1946,6 +2004,7 @@ export function AppDetailPageClient() {
             splashImage,
             splashDurationMs,
             splashClickUrl,
+            webclip,
         })
         if (snapshot === lastSavedSnapshotRef.current) return
 
@@ -1983,6 +2042,7 @@ export function AppDetailPageClient() {
         splashImage,
         splashDurationMs,
         splashClickUrl,
+        webclip,
         detailStatus,
     ])
 
@@ -2092,6 +2152,7 @@ export function AppDetailPageClient() {
                     desktopConfig: t.desktopConfigTab,
                     desktopSettings: t.desktopSettingsTab,
                     phoneConfig: t.phoneConfigTab,
+                    unsignedConfig: t.phoneWebClipTitle,
                     scriptEditor: t.scriptEditorTab,
                     startupConfig: t.startupConfigTab,
                     releaseHistory: t.releaseHistory,
@@ -2869,6 +2930,19 @@ export function AppDetailPageClient() {
                         onOrientationChange={setOrientation}
                         disabled
                         disabledTitle={t.featureComingSoon}
+                    />
+                ) : activeSection === 'unsigned-config' ? (
+                    <WebclipConfigSection
+                        labels={webclipConfigLabels(t)}
+                        webclip={webclip}
+                        onWebclipChange={(patch) =>
+                            setWebclip((prev) =>
+                                createDefaultWebclipConfig({
+                                    ...prev,
+                                    ...patch,
+                                }),
+                            )
+                        }
                     />
                 ) : activeSection === 'script-editor' ? (
                     <ScriptEditorSection disabled />

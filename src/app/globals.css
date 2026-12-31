@@ -147,3 +147,13 @@ html.dark .form-checkbox:indeterminate {
     border-color: #2563eb;
     background-color: #2563eb;
 }
+
+/* Empty date inputs still paint 年/月/日 in WebKit; hide that until focus. */
+input.optional-date-empty:not(:focus)::-webkit-datetime-edit,
+input.optional-date-empty:not(:focus)::-webkit-datetime-edit-fields-wrapper {
+    opacity: 0;
+}
+
+.optional-date-field:focus-within .optional-date-placeholder {
+    display: none;
+}
