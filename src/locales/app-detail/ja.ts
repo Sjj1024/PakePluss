@@ -91,9 +91,6 @@ export const jaAppDetailStrings = {
     publishPlatformLinuxX64: 'X64',
     publishPlatformLinuxArm64: 'Arm64',
     publishPlatformRequired: 'プラットフォームを1つ以上選択してください',
-    publishDebugLabel: 'デバッグ',
-    publishDebugOff: 'デバッグ OFF',
-    publishDebugOn: 'デバッグ ON',
     publishDescriptionLabel: '公開説明',
     publishDescriptionPlaceholder:
         'パッケージングは個人利用に限ります。配布や商用利用はご遠慮ください。',

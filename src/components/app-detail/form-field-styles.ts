@@ -31,7 +31,3 @@ export const formErrorClass = 'text-sm text-red-600 dark:text-red-400'
 /** Drawn in globals.css so checked state stays blue when the window is inactive. */
 export const formCheckboxClass =
     'form-checkbox h-4 w-4 shrink-0 disabled:cursor-not-allowed disabled:opacity-60'
-
-export function formRadioClass(isTauri: boolean) {
-    return `${isTauri ? 'h-5 w-5' : 'h-4 w-4'} shrink-0 border-zinc-300 text-blue-600 focus:ring-blue-500/30 dark:border-zinc-600`
-}

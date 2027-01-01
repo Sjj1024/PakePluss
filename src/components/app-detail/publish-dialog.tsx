@@ -12,7 +12,6 @@ import {
     formErrorClass,
     formInputClass,
     formLabelClass,
-    formRadioClass,
 } from '@/components/app-detail/form-field-styles'
 import {
     dialogBackdropClass,
@@ -25,7 +24,6 @@ import {
     toLocalPublishPlatform,
     type PublishFormValues,
 } from '@/lib/publish'
-import { useTauriDesktop } from '@/hooks/use-tauri-desktop'
 
 export type { PublishFormValues }
 
@@ -48,9 +46,6 @@ export type PublishDialogLabels = {
     methodLabel: string
     platformLabel: string
     platformPlaceholder: string
-    debugLabel: string
-    debugOff: string
-    debugOn: string
     descriptionLabel: string
     descriptionPlaceholder: string
     cancel: string
@@ -662,7 +657,6 @@ function buildInitialValues(
     return {
         method,
         platforms,
-        debug: initial?.debug ?? false,
         description:
             initial?.description?.trim() || labels.descriptionPlaceholder,
     }
@@ -678,7 +672,6 @@ export function PublishDialog({
     onClose,
     onConfirm,
 }: PublishDialogProps) {
-    const isTauri = useTauriDesktop()
     const titleId = useId()
     const [values, setValues] = useState<PublishFormValues>(() =>
         buildInitialValues(labels, initialValues, mode),
@@ -849,48 +842,6 @@ export function PublishDialog({
                                         onChange={handlePlatformsChange}
                                     />
                                 )}
-                            </div>
-                        </div>
-
-                        <div className={fieldRowClass}>
-                            <span className={labelCellClass}>
-                                {labels.debugLabel}
-                            </span>
-                            <div
-                                className={`${controlCellClass} flex flex-wrap gap-4 pt-1 sm:pt-3`}
-                            >
-                                <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-zinc-800 dark:text-zinc-200">
-                                    <input
-                                        type="radio"
-                                        name="publish-debug"
-                                        className={formRadioClass(isTauri)}
-                                        checked={!values.debug}
-                                        disabled={submitting}
-                                        onChange={() =>
-                                            setValues((prev) => ({
-                                                ...prev,
-                                                debug: false,
-                                            }))
-                                        }
-                                    />
-                                    {labels.debugOff}
-                                </label>
-                                <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-zinc-800 dark:text-zinc-200">
-                                    <input
-                                        type="radio"
-                                        name="publish-debug"
-                                        className={formRadioClass(isTauri)}
-                                        checked={values.debug}
-                                        disabled={submitting}
-                                        onChange={() =>
-                                            setValues((prev) => ({
-                                                ...prev,
-                                                debug: true,
-                                            }))
-                                        }
-                                    />
-                                    {labels.debugOn}
-                                </label>
                             </div>
                         </div>
 

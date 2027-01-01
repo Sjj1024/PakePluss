@@ -91,9 +91,6 @@ export const koAppDetailStrings = {
     publishPlatformLinuxX64: 'X64',
     publishPlatformLinuxArm64: 'Arm64',
     publishPlatformRequired: '플랫폼을 하나 이상 선택하세요',
-    publishDebugLabel: '디버그 모드',
-    publishDebugOff: '디버그 끔',
-    publishDebugOn: '디버그 켬',
     publishDescriptionLabel: '배포 설명',
     publishDescriptionPlaceholder:
         '패키징은 개인 용도로만 사용하세요. 배포나 상업적 이용은 삼가 주세요.',

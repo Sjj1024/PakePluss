@@ -10,7 +10,6 @@ import type { PackEnabledConfig, PackEnabledKey } from '@/lib/update-manifest'
 export type PublishFormValues = {
     method: string
     platforms: string[]
-    debug: boolean
     description: string
 }
 
@@ -268,26 +267,24 @@ export function buildMobilePublishTaskPayload(params: {
     }
 }
 
-/** Apply desktop publish dialog fields onto AppConfig (debug + description). */
+/** Apply desktop publish dialog fields onto AppConfig (description). */
 export function applyPublishToAppConfig(
     base: AppConfig,
     values: PublishFormValues,
 ): AppConfig {
     return normalizeAppConfig({
         ...base,
-        debug: values.debug,
         description: values.description.trim() || base.description,
     })
 }
 
-/** Apply mobile publish dialog fields onto AppConfig (debug + description). */
+/** Apply mobile publish dialog fields onto AppConfig (description). */
 export function applyMobilePublishToAppConfig(
     base: AppConfig,
-    values: Pick<PublishFormValues, 'platforms' | 'debug' | 'description'>,
+    values: Pick<PublishFormValues, 'platforms' | 'description'>,
 ): AppConfig {
     return normalizeAppConfig({
         ...base,
-        debug: values.debug,
         description: values.description.trim() || base.description,
     })
 }

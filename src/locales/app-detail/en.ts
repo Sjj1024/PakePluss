@@ -90,9 +90,6 @@ export const enAppDetailStrings = {
     publishPlatformLinuxX64: 'X64',
     publishPlatformLinuxArm64: 'Arm64',
     publishPlatformRequired: 'Select at least one platform',
-    publishDebugLabel: 'Debug mode',
-    publishDebugOff: 'Debug off',
-    publishDebugOn: 'Debug on',
     publishDescriptionLabel: 'Release notes',
     publishDescriptionPlaceholder:
         'For personal use only. Do not redistribute or use commercially.',

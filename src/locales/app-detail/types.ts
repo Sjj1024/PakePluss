@@ -93,9 +93,6 @@ export type AppDetailStrings = {
     publishPlatformLinuxX64: string
     publishPlatformLinuxArm64: string
     publishPlatformRequired: string
-    publishDebugLabel: string
-    publishDebugOff: string
-    publishDebugOn: string
     publishDescriptionLabel: string
     publishDescriptionPlaceholder: string
     publishCancel: string
