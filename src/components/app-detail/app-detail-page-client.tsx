@@ -297,6 +297,8 @@ function buildLocalPackProject(input: {
     splashClickUrl: string
     webclip: WebclipConfig
     injectJs: string
+    devtools: boolean
+    disableContextMenu: boolean
 }): AppProject {
     const now = Date.now()
     const htmlDir = input.htmlDir.trim()
@@ -332,6 +334,8 @@ function buildLocalPackProject(input: {
         webClipPayloadScope: input.webclip.webClipPayloadScope,
         webClipRemovalDate: input.webclip.webClipRemovalDate.trim(),
         injectJs: input.injectJs,
+        devtools: input.devtools,
+        disableContextMenu: input.disableContextMenu,
         sourceType: htmlDir ? 'html' : 'url',
         htmlDir,
         htmlEntry: htmlDir ? input.htmlEntry.trim() : '',
@@ -1129,6 +1133,8 @@ export function AppDetailPageClient() {
                     appId: id,
                     userAgent,
                     injectJs,
+                    devtools,
+                    disableContextMenu,
                     onClosed:
                         previewGeneration !== undefined
                             ? () => {
@@ -1469,6 +1475,8 @@ export function AppDetailPageClient() {
                     splashClickUrl,
                     webclip,
                     injectJs,
+                    devtools,
+                    disableContextMenu,
                 })
 
                 const packStore = usePackStore.getState()

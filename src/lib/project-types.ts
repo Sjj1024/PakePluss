@@ -98,6 +98,10 @@ export type AppProject = {
     webClipPayloadScope: string
     webClipRemovalDate: string
     injectJs: string
+    /** 「开发调试」— pack/preview injects vConsole when true. */
+    devtools: boolean
+    /** 「禁止右键」— pack/preview injects context-menu block when true. */
+    disableContextMenu: boolean
     sourceType: string
     htmlDir: string
     htmlEntry: string

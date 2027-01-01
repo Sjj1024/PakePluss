@@ -15,6 +15,10 @@ export type PreviewWindowOptions = {
     userAgent?: string
     /** Document-start script; empty skips injection. */
     injectJs?: string
+    /** When true, preview injects and starts vConsole. */
+    devtools?: boolean
+    /** When true, preview injects a context-menu block. */
+    disableContextMenu?: boolean
     /** Fired when this preview window is destroyed. */
     onClosed?: () => void
 }
@@ -54,6 +58,8 @@ export async function openPreviewWindow(
             : 800
     const userAgent = options.userAgent?.trim() || null
     const injectJs = options.injectJs ?? ''
+    const devtools = options.devtools === true
+    const disableContextMenu = options.disableContextMenu === true
 
     const iconPath = options.icon?.trim()
         ? await resolvePackIconPath(options.icon, options.appId).catch(
@@ -68,6 +74,8 @@ export async function openPreviewWindow(
         height,
         userAgent,
         injectJs,
+        devtools,
+        disableContextMenu,
     })
 
     const preview = await WebviewWindow.getByLabel(PREVIEW_LABEL)
