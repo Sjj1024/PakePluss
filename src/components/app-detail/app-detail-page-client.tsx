@@ -223,6 +223,7 @@ type FormSnapshotInput = {
     splashDurationMs: number
     splashClickUrl: string
     webclip: WebclipConfig
+    injectJs: string
 }
 
 function resolveWindowMode(raw: string): WindowMode {
@@ -258,6 +259,7 @@ function buildFormSnapshot(input: FormSnapshotInput): string {
         splashDurationMs: input.splashDurationMs,
         splashClickUrl: input.splashClickUrl.trim(),
         webclip: createDefaultWebclipConfig(input.webclip),
+        injectJs: input.injectJs,
     })
 }
 
@@ -294,6 +296,7 @@ function buildLocalPackProject(input: {
     splashDurationMs: number
     splashClickUrl: string
     webclip: WebclipConfig
+    injectJs: string
 }): AppProject {
     const now = Date.now()
     const htmlDir = input.htmlDir.trim()
@@ -328,7 +331,7 @@ function buildLocalPackProject(input: {
         webClipConsentText: input.webclip.webClipConsentText.trim(),
         webClipPayloadScope: input.webclip.webClipPayloadScope,
         webClipRemovalDate: input.webclip.webClipRemovalDate.trim(),
-        injectJs: '',
+        injectJs: input.injectJs,
         sourceType: htmlDir ? 'html' : 'url',
         htmlDir,
         htmlEntry: htmlDir ? input.htmlEntry.trim() : '',
@@ -794,6 +797,7 @@ export function AppDetailPageClient() {
     const [webclip, setWebclip] = useState<WebclipConfig>(
         createDefaultWebclipConfig(),
     )
+    const [injectJs, setInjectJs] = useState('')
     const [icon, setIcon] = useState('')
     const [iconSource, setIconSource] = useState('')
     const iconDisplaySrc = useIconSrc(icon, id)
@@ -858,6 +862,7 @@ export function AppDetailPageClient() {
         splashDurationMs,
         splashClickUrl,
         webclip,
+        injectJs,
         project,
         authUserId: authUser?.id as number | string | undefined,
     })
@@ -889,6 +894,7 @@ export function AppDetailPageClient() {
         splashDurationMs,
         splashClickUrl,
         webclip,
+        injectJs,
         project,
         authUserId: authUser?.id,
     }
@@ -998,6 +1004,7 @@ export function AppDetailPageClient() {
         setSplashDurationMs(nextSplashDurationMs)
         setSplashClickUrl(nextSplashClickUrl)
         setWebclip(nextWebclip)
+        setInjectJs(project.injectJs)
         setWindowMode(nextWindowMode)
         setWindowWidth(win.width)
         setWindowHeight(win.height)
@@ -1033,6 +1040,7 @@ export function AppDetailPageClient() {
             splashDurationMs: nextSplashDurationMs,
             splashClickUrl: nextSplashClickUrl,
             webclip: nextWebclip,
+            injectJs: project.injectJs,
         })
 
         const timer = window.setTimeout(() => {
@@ -1126,6 +1134,7 @@ export function AppDetailPageClient() {
                     icon,
                     appId: id,
                     userAgent,
+                    injectJs,
                     onClosed:
                         previewGeneration !== undefined
                             ? () => {
@@ -1465,6 +1474,7 @@ export function AppDetailPageClient() {
                     splashDurationMs,
                     splashClickUrl,
                     webclip,
+                    injectJs,
                 })
 
                 const packStore = usePackStore.getState()
@@ -1539,6 +1549,7 @@ export function AppDetailPageClient() {
                                 splashClickUrl: splashClickUrl.trim(),
                             },
                             webclip,
+                            injectJs,
                         })
                     )
                     setPublishDialogOpen(false)
@@ -1628,6 +1639,7 @@ export function AppDetailPageClient() {
                     splashClickUrl: nextSplashClickUrl,
                 },
                 webclip,
+                injectJs,
             })
 
             if (publishMode === 'mobile') {
@@ -1693,6 +1705,7 @@ export function AppDetailPageClient() {
                             splashClickUrl: nextSplashClickUrl,
                         },
                         webclip,
+                        injectJs,
                     })
                 )
             } else {
@@ -1748,6 +1761,7 @@ export function AppDetailPageClient() {
                             splashClickUrl: nextSplashClickUrl,
                         },
                         webclip,
+                        injectJs,
                     })
                 )
             }
@@ -1874,6 +1888,7 @@ export function AppDetailPageClient() {
                             splashClickUrl: nextSplashClickUrl,
                         },
                         webclip: form.webclip,
+                        injectJs: form.injectJs,
                     }),
                 },
                 { silent: true },
@@ -1911,6 +1926,7 @@ export function AppDetailPageClient() {
                 splashDurationMs: nextSplashDurationMs,
                 splashClickUrl: nextSplashClickUrl,
                 webclip: form.webclip,
+                injectJs: form.injectJs,
             }
             // Keep ref in sync before paint so coalesced/follow-up saves see CDN icon.
             formValuesRef.current = {
@@ -2005,6 +2021,7 @@ export function AppDetailPageClient() {
             splashDurationMs,
             splashClickUrl,
             webclip,
+            injectJs,
         })
         if (snapshot === lastSavedSnapshotRef.current) return
 
@@ -2043,6 +2060,7 @@ export function AppDetailPageClient() {
         splashDurationMs,
         splashClickUrl,
         webclip,
+        injectJs,
         detailStatus,
     ])
 
@@ -2945,7 +2963,10 @@ export function AppDetailPageClient() {
                         }
                     />
                 ) : activeSection === 'script-editor' ? (
-                    <ScriptEditorSection disabled />
+                    <ScriptEditorSection
+                        value={injectJs}
+                        onChange={setInjectJs}
+                    />
                 ) : activeSection === 'startup-config' ? (
                     <StartupConfigSection
                         labels={startupConfigLabels(t)}

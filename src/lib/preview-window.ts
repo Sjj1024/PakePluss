@@ -1,4 +1,4 @@
-import { isTauri } from '@tauri-apps/api/core'
+import { invoke, isTauri } from '@tauri-apps/api/core'
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow'
 import { resolvePackIconPath } from '@/lib/pack-api'
 
@@ -13,6 +13,8 @@ export type PreviewWindowOptions = {
     /** App / project id — local icon cache overwrites `icon_{id}.*`. */
     appId?: string
     userAgent?: string
+    /** Document-start script; empty skips injection. */
+    injectJs?: string
     /** Fired when this preview window is destroyed. */
     onClosed?: () => void
 }
@@ -27,7 +29,8 @@ function isHttpUrl(value: string) {
 }
 
 /**
- * Open (or recreate) a Tauri WebviewWindow that loads the configured site.
+ * Open (or recreate) a preview WebviewWindow that loads the configured site.
+ * Creation goes through Rust so `injectJs` can run at document start.
  * userAgent is only applied when non-empty; icon is applied after create.
  */
 export async function openPreviewWindow(
@@ -49,12 +52,8 @@ export async function openPreviewWindow(
         Number.isFinite(options.height) && options.height > 0
             ? Math.round(options.height)
             : 800
-    const userAgent = options.userAgent?.trim() || undefined
-
-    const existing = await WebviewWindow.getByLabel(PREVIEW_LABEL)
-    if (existing) {
-        await existing.close()
-    }
+    const userAgent = options.userAgent?.trim() || null
+    const injectJs = options.injectJs ?? ''
 
     const iconPath = options.icon?.trim()
         ? await resolvePackIconPath(options.icon, options.appId).catch(
@@ -62,47 +61,33 @@ export async function openPreviewWindow(
           )
         : null
 
-    const preview = new WebviewWindow(PREVIEW_LABEL, {
+    await invoke('open_preview_window', {
         url,
         title,
         width,
         height,
-        center: true,
-        focus: true,
-        ...(userAgent ? { userAgent } : {}),
+        userAgent,
+        injectJs,
     })
 
-    await new Promise<void>((resolve, reject) => {
-        const onCreated = () => {
-            void (async () => {
-                try {
-                    if (iconPath) {
-                        await preview.setIcon(iconPath)
-                    }
-                    resolve()
-                } catch (err) {
-                    // Window is usable even if icon fails.
-                    console.warn('preview setIcon failed', err)
-                    resolve()
-                }
-            })()
+    const preview = await WebviewWindow.getByLabel(PREVIEW_LABEL)
+    if (!preview) {
+        throw new Error('failed to create preview window')
+    }
+
+    if (iconPath) {
+        try {
+            await preview.setIcon(iconPath)
+        } catch (err) {
+            // Window is usable even if icon fails.
+            console.warn('preview setIcon failed', err)
         }
-        const onError = (event: { payload: unknown }) => {
-            reject(
-                new Error(
-                    typeof event.payload === 'string'
-                        ? event.payload
-                        : 'failed to create preview window',
-                ),
-            )
-        }
-        void preview.once('tauri://created', onCreated)
-        void preview.once('tauri://error', onError)
-        if (options.onClosed) {
-            const onClosed = options.onClosed
-            void preview.once('tauri://destroyed', () => {
-                onClosed()
-            })
-        }
-    })
+    }
+
+    if (options.onClosed) {
+        const onClosed = options.onClosed
+        void preview.once('tauri://destroyed', () => {
+            onClosed()
+        })
+    }
 }
