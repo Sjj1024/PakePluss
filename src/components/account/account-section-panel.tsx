@@ -8,7 +8,6 @@ import {
     useSyncExternalStore,
     type ReactNode,
 } from 'react'
-import { invoke } from '@tauri-apps/api/core'
 import { AccountAuthPanel } from '@/components/account/account-auth-panel'
 import { MessageDialog } from '@/components/message-dialog'
 import { ToastMessage } from '@/components/toast-message'
@@ -49,6 +48,7 @@ import {
     useRemoteConfigStore,
 } from '@/stores/remote-config-store'
 import { APP_ICON_PLACEHOLDER_SRC } from '@/lib/app-icon-render'
+import { unlockDevtoolsHotkeys } from '@/lib/devtools-hotkey'
 
 const TOOLCHAIN_LABELS: Record<
     EnvironmentToolchainKey,
@@ -737,7 +737,7 @@ function AboutSection({ t }: { t: AccountStrings }) {
     ] as const
 
     function handleLogoClick() {
-        // Remote `featureEnabled.debug` must be true to unlock DevTools.
+        // Remote `featureEnabled.debug` must be true to unlock DevTools hotkeys.
         if (!isDesktop || !debugEnabled) return
 
         logoClickCountRef.current += 1
@@ -747,7 +747,7 @@ function AboutSection({ t }: { t: AccountStrings }) {
 
         if (logoClickCountRef.current >= 3) {
             logoClickCountRef.current = 0
-            void invoke('open_devtools')
+            unlockDevtoolsHotkeys()
             return
         }
 

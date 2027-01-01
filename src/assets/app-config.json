@@ -105,11 +105,18 @@
         "proxyUrl": null,
         "useHttpsScheme": false,
         "zoomHotkeysEnabled": false,
+        "zoomFactor": 1,
         "acceptFirstMouse": false,
         "create": true,
         "backgroundColor": null,
         "backgroundThrottling": null,
-        "javascriptDisabled": false
+        "javascriptDisabled": false,
+        "x": null,
+        "y": null,
+        "focusable": true,
+        "preventOverflow": false,
+        "browserAcceleratorKeys": true,
+        "allowLinkPreview": true
     },
     "desktop": {
         "tauriApi": true,
@@ -117,6 +124,7 @@
         "singleton": true,
         "disableContextMenu": false,
         "allowCors": false,
+        "tray": false,
         "windowMode": "desktop",
         "author": "pakeplus",
         "description": "",

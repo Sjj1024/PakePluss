@@ -97,12 +97,14 @@ import { pickLocalDirectory } from '@/lib/pick-directory'
 import { useTauriDesktop } from '@/hooks/use-tauri-desktop'
 import {
     createDefaultWebclipConfig,
+    createDefaultWindowConfig,
     DEFAULT_SPLASH_DURATION_MS,
     normalizeAppConfig,
     normalizeSplashDurationMs,
     splashCacheAppId,
     type AppConfig,
     type WebclipConfig,
+    type WindowConfig,
 } from '@/lib/app-config'
 import type { AppProject } from '@/lib/project-types'
 import {
@@ -207,9 +209,14 @@ type FormSnapshotInput = {
     /** Development debug — maps to root `devtools`. */
     devtools: boolean
     disableContextMenu: boolean
+    allowCors: boolean
+    bootAutoStart: boolean
+    tauriApi: boolean
+    tray: boolean
     windowMode: WindowMode
     windowWidth: number
     windowHeight: number
+    windowConfig: WindowConfig
     userAgent: string
     proxyUrl: string
     additionalBrowserArgs: string
@@ -243,9 +250,14 @@ function buildFormSnapshot(input: FormSnapshotInput): string {
         singleton: input.singleton,
         devtools: input.devtools,
         disableContextMenu: input.disableContextMenu,
+        allowCors: input.allowCors,
+        bootAutoStart: input.bootAutoStart,
+        tauriApi: input.tauriApi,
+        tray: input.tray,
         windowMode: input.windowMode,
         windowWidth: input.windowWidth,
         windowHeight: input.windowHeight,
+        windowConfig: input.windowConfig,
         userAgent: input.userAgent.trim(),
         proxyUrl: input.proxyUrl.trim(),
         additionalBrowserArgs: input.additionalBrowserArgs.trim(),
@@ -299,6 +311,13 @@ function buildLocalPackProject(input: {
     injectJs: string
     devtools: boolean
     disableContextMenu: boolean
+    allowCors: boolean
+    bootAutoStart: boolean
+    tauriApi: boolean
+    tray: boolean
+    windowWidth: number
+    windowHeight: number
+    window: WindowConfig
 }): AppProject {
     const now = Date.now()
     const htmlDir = input.htmlDir.trim()
@@ -318,8 +337,13 @@ function buildLocalPackProject(input: {
         windowPersist: input.windowPersist,
         singleton: input.singleton,
         windowMode: 'desktop',
-        windowWidth: 1200,
-        windowHeight: 800,
+        windowWidth: input.windowWidth,
+        windowHeight: input.windowHeight,
+        window: {
+            ...input.window,
+            width: input.windowWidth,
+            height: input.windowHeight,
+        },
         safeArea: normalizePhoneSafeArea(input.safeArea),
         orientation: normalizePhoneOrientation(input.orientation),
         webClipFullScreen: input.webclip.webClipFullScreen,
@@ -336,6 +360,10 @@ function buildLocalPackProject(input: {
         injectJs: input.injectJs,
         devtools: input.devtools,
         disableContextMenu: input.disableContextMenu,
+        allowCors: input.allowCors,
+        bootAutoStart: input.bootAutoStart,
+        tauriApi: input.tauriApi,
+        tray: input.tray,
         sourceType: htmlDir ? 'html' : 'url',
         htmlDir,
         htmlEntry: htmlDir ? input.htmlEntry.trim() : '',
@@ -638,6 +666,10 @@ function desktopWindowOptionLabels(
         zoomHotkeysEnabled: t.desktopWinZoomHotkeysEnabled,
         javascriptDisabled: t.desktopWinJavascriptDisabled,
         incognito: t.desktopWinIncognito,
+        focusable: t.desktopWinFocusable,
+        preventOverflow: t.desktopWinPreventOverflow,
+        browserAcceleratorKeys: t.desktopWinBrowserAcceleratorKeys,
+        allowLinkPreview: t.desktopWinAllowLinkPreview,
     }
 }
 
@@ -649,10 +681,29 @@ function desktopConfigLabels(t: AppDetailStrings): DesktopConfigLabels {
             allowCors: t.desktopFeatureAllowCors,
             bootAutoStart: t.desktopFeatureBootAutoStart,
             tauriApi: t.desktopWinTauriApi,
+            tray: t.desktopFeatureTray,
         },
         windowOptions: desktopWindowOptionLabels(t),
         additionalBrowserArgsLabel: t.additionalBrowserArgsLabel,
         additionalBrowserArgsPlaceholder: t.additionalBrowserArgsPlaceholder,
+        minWidth: t.desktopWinMinWidth,
+        minHeight: t.desktopWinMinHeight,
+        maxWidth: t.desktopWinMaxWidth,
+        maxHeight: t.desktopWinMaxHeight,
+        posX: t.desktopWinPosX,
+        posY: t.desktopWinPosY,
+        zoomPercent: t.desktopWinZoomPercent,
+        theme: t.desktopWinTheme,
+        themeSystem: t.desktopWinThemeSystem,
+        themeLight: t.desktopWinThemeLight,
+        themeDark: t.desktopWinThemeDark,
+        titleBarStyle: t.desktopWinTitleBarStyle,
+        titleBarVisible: t.desktopWinTitleBarVisible,
+        titleBarTransparent: t.desktopWinTitleBarTransparent,
+        titleBarOverlay: t.desktopWinTitleBarOverlay,
+        backgroundColor: t.desktopWinBackgroundColor,
+        backgroundColorPlaceholder: t.desktopWinBackgroundColorPlaceholder,
+        backgroundThrottling: t.desktopWinBackgroundThrottling,
     }
 }
 
@@ -778,6 +829,9 @@ export function AppDetailPageClient() {
     const [windowHeight, setWindowHeight] = useState(
         WINDOW_SIZE_PRESETS.desktop.height
     )
+    const [windowConfig, setWindowConfig] = useState<WindowConfig>(() =>
+        createDefaultWindowConfig(),
+    )
     const [userAgent, setUserAgent] = useState('')
     const [proxyUrl, setProxyUrl] = useState('')
     const [additionalBrowserArgs, setAdditionalBrowserArgs] = useState('')
@@ -785,6 +839,10 @@ export function AppDetailPageClient() {
     const [singleton, setSingleton] = useState(true)
     const [devtools, setDevtools] = useState(false)
     const [disableContextMenu, setDisableContextMenu] = useState(false)
+    const [allowCors, setAllowCors] = useState(false)
+    const [bootAutoStart, setBootAutoStart] = useState(false)
+    const [tauriApi, setTauriApi] = useState(true)
+    const [tray, setTray] = useState(false)
     const [safeArea, setSafeArea] = useState<PhoneSafeAreaKey>('all')
     const [orientation, setOrientation] = useState<PhoneOrientationKey>('all')
     const [splashImage, setSplashImage] = useState('')
@@ -844,9 +902,14 @@ export function AppDetailPageClient() {
         singleton,
         devtools,
         disableContextMenu,
+        allowCors,
+        bootAutoStart,
+        tauriApi,
+        tray,
         windowMode,
         windowWidth,
         windowHeight,
+        windowConfig,
         userAgent,
         proxyUrl,
         additionalBrowserArgs,
@@ -876,9 +939,14 @@ export function AppDetailPageClient() {
         singleton,
         devtools,
         disableContextMenu,
+        allowCors,
+        bootAutoStart,
+        tauriApi,
+        tray,
         windowMode,
         windowWidth,
         windowHeight,
+        windowConfig,
         userAgent,
         proxyUrl,
         additionalBrowserArgs,
@@ -966,6 +1034,10 @@ export function AppDetailPageClient() {
         const nextSingleton = desktop.singleton
         const nextDevtools = project.devtools
         const nextDisableContextMenu = desktop.disableContextMenu
+        const nextAllowCors = desktop.allowCors
+        const nextBootAutoStart = project.mobile.bootAutoStart
+        const nextTauriApi = desktop.tauriApi
+        const nextTray = desktop.tray
         const nextSafeArea = normalizePhoneSafeArea(project.mobile.safeArea)
         const nextOrientation = normalizePhoneOrientation(
             project.mobile.orientation,
@@ -996,6 +1068,10 @@ export function AppDetailPageClient() {
         setSingleton(nextSingleton)
         setDevtools(nextDevtools)
         setDisableContextMenu(nextDisableContextMenu)
+        setAllowCors(nextAllowCors)
+        setBootAutoStart(nextBootAutoStart)
+        setTauriApi(nextTauriApi)
+        setTray(nextTray)
         setSafeArea(nextSafeArea)
         setOrientation(nextOrientation)
         setSplashImage(nextSplashImage)
@@ -1006,6 +1082,7 @@ export function AppDetailPageClient() {
         setWindowMode(nextWindowMode)
         setWindowWidth(win.width)
         setWindowHeight(win.height)
+        setWindowConfig(win)
         setUserAgent(project.userAgent)
         setProxyUrl(project.proxyUrl)
         setAdditionalBrowserArgs(desktop.additionalBrowserArgs)
@@ -1022,9 +1099,14 @@ export function AppDetailPageClient() {
             singleton: nextSingleton,
             devtools: nextDevtools,
             disableContextMenu: nextDisableContextMenu,
+            allowCors: nextAllowCors,
+            bootAutoStart: nextBootAutoStart,
+            tauriApi: nextTauriApi,
+            tray: nextTray,
             windowMode: nextWindowMode,
             windowWidth: win.width,
             windowHeight: win.height,
+            windowConfig: win,
             userAgent: project.userAgent,
             proxyUrl: project.proxyUrl,
             additionalBrowserArgs: desktop.additionalBrowserArgs,
@@ -1135,6 +1217,14 @@ export function AppDetailPageClient() {
                     injectJs,
                     devtools,
                     disableContextMenu,
+                    allowCors,
+                    tauriApi,
+                    tray,
+                    window: {
+                        ...windowConfig,
+                        width: windowWidth,
+                        height: windowHeight,
+                    },
                     onClosed:
                         previewGeneration !== undefined
                             ? () => {
@@ -1477,6 +1567,13 @@ export function AppDetailPageClient() {
                     injectJs,
                     devtools,
                     disableContextMenu,
+                    allowCors,
+                    bootAutoStart,
+                    tauriApi,
+                    tray,
+                    windowWidth,
+                    windowHeight,
+                    window: windowConfig,
                 })
 
                 const packStore = usePackStore.getState()
@@ -1526,6 +1623,7 @@ export function AppDetailPageClient() {
                             userAgent: userAgent.trim(),
                             proxyUrl: proxyUrl.trim(),
                             window: {
+                                ...windowConfig,
                                 width: windowWidth,
                                 height: windowHeight,
                                 title: trimmedName,
@@ -1534,6 +1632,9 @@ export function AppDetailPageClient() {
                                 keepWindow,
                                 singleton,
                                 disableContextMenu,
+                                allowCors,
+                                tauriApi,
+                                tray,
                                 windowMode,
                                 additionalBrowserArgs,
                                 iconTransform,
@@ -1541,6 +1642,7 @@ export function AppDetailPageClient() {
                             mobile: {
                                 safeArea,
                                 orientation,
+                                bootAutoStart,
                             },
                             launch: {
                                 splashImage: packedSplashImage,
@@ -1614,7 +1716,7 @@ export function AppDetailPageClient() {
                 userAgent: userAgent.trim(),
                 proxyUrl: proxyUrl.trim(),
                 window: {
-                    ...project.window,
+                    ...windowConfig,
                     width: windowWidth,
                     height: windowHeight,
                     title: trimmedName,
@@ -1625,6 +1727,9 @@ export function AppDetailPageClient() {
                     keepWindow,
                     singleton,
                     disableContextMenu,
+                    allowCors,
+                    tauriApi,
+                    tray,
                     windowMode,
                     additionalBrowserArgs,
                 },
@@ -1632,6 +1737,7 @@ export function AppDetailPageClient() {
                     ...project.mobile,
                     safeArea,
                     orientation,
+                    bootAutoStart,
                 },
                 launch: {
                     ...project.launch,
@@ -1683,6 +1789,7 @@ export function AppDetailPageClient() {
                         userAgent: userAgent.trim(),
                         proxyUrl: proxyUrl.trim(),
                         window: {
+                            ...windowConfig,
                             width: windowWidth,
                             height: windowHeight,
                             title: trimmedName,
@@ -1692,12 +1799,16 @@ export function AppDetailPageClient() {
                             keepWindow,
                             singleton,
                             disableContextMenu,
+                            allowCors,
+                            tauriApi,
+                            tray,
                             windowMode,
                             additionalBrowserArgs,
                         },
                         mobile: {
                             safeArea,
                             orientation,
+                            bootAutoStart,
                         },
                         launch: {
                             splashImage: nextSplashImage,
@@ -1738,6 +1849,7 @@ export function AppDetailPageClient() {
                         userAgent: userAgent.trim(),
                         proxyUrl: proxyUrl.trim(),
                         window: {
+                            ...windowConfig,
                             width: windowWidth,
                             height: windowHeight,
                             title: trimmedName,
@@ -1747,12 +1859,16 @@ export function AppDetailPageClient() {
                             keepWindow,
                             singleton,
                             disableContextMenu,
+                            allowCors,
+                            tauriApi,
+                            tray,
                             windowMode,
                             additionalBrowserArgs,
                         },
                         mobile: {
                             safeArea,
                             orientation,
+                            bootAutoStart,
                         },
                         launch: {
                             splashImage: nextSplashImage,
@@ -1847,6 +1963,9 @@ export function AppDetailPageClient() {
                 keepWindow: form.keepWindow,
                 singleton: form.singleton,
                 disableContextMenu: form.disableContextMenu,
+                allowCors: form.allowCors,
+                tauriApi: form.tauriApi,
+                tray: form.tray,
                 windowMode: form.windowMode,
                 additionalBrowserArgs: form.additionalBrowserArgs.trim(),
             }
@@ -1872,6 +1991,7 @@ export function AppDetailPageClient() {
                         proxyUrl: form.proxyUrl.trim(),
                         devtools: form.devtools,
                         window: {
+                            ...form.windowConfig,
                             width: form.windowWidth,
                             height: form.windowHeight,
                             title: trimmedName,
@@ -1880,6 +2000,7 @@ export function AppDetailPageClient() {
                         mobile: {
                             safeArea: form.safeArea,
                             orientation: form.orientation,
+                            bootAutoStart: form.bootAutoStart,
                         },
                         launch: {
                             splashImage: nextSplashImage,
@@ -1909,9 +2030,14 @@ export function AppDetailPageClient() {
                 singleton: form.singleton,
                 devtools: form.devtools,
                 disableContextMenu: form.disableContextMenu,
+                allowCors: form.allowCors,
+                bootAutoStart: form.bootAutoStart,
+                tauriApi: form.tauriApi,
+                tray: form.tray,
                 windowMode: form.windowMode,
                 windowWidth: form.windowWidth,
                 windowHeight: form.windowHeight,
+                windowConfig: form.windowConfig,
                 userAgent: form.userAgent,
                 proxyUrl: form.proxyUrl,
                 additionalBrowserArgs: form.additionalBrowserArgs,
@@ -2004,9 +2130,14 @@ export function AppDetailPageClient() {
             singleton,
             devtools,
             disableContextMenu,
+            allowCors,
+            bootAutoStart,
+            tauriApi,
+            tray,
             windowMode,
             windowWidth,
             windowHeight,
+            windowConfig,
             userAgent,
             proxyUrl,
             additionalBrowserArgs,
@@ -2043,9 +2174,14 @@ export function AppDetailPageClient() {
         singleton,
         devtools,
         disableContextMenu,
+        allowCors,
+        bootAutoStart,
+        tauriApi,
+        tray,
         windowMode,
         windowWidth,
         windowHeight,
+        windowConfig,
         userAgent,
         proxyUrl,
         additionalBrowserArgs,
@@ -2891,6 +3027,18 @@ export function AppDetailPageClient() {
                                             checked: disableContextMenu,
                                             onChange: setDisableContextMenu,
                                         },
+                                        {
+                                            id: 'allow-cors',
+                                            label: t.desktopFeatureAllowCors,
+                                            checked: allowCors,
+                                            onChange: setAllowCors,
+                                        },
+                                        {
+                                            id: 'boot-auto-start',
+                                            label: t.desktopFeatureBootAutoStart,
+                                            checked: bootAutoStart,
+                                            onChange: setBootAutoStart,
+                                        },
                                     ] as const
                                 ).map((item) => (
                                     <label
@@ -2935,6 +3083,18 @@ export function AppDetailPageClient() {
                         labels={desktopConfigLabels(t)}
                         additionalBrowserArgs={additionalBrowserArgs}
                         onAdditionalBrowserArgsChange={setAdditionalBrowserArgs}
+                        allowCors={allowCors}
+                        bootAutoStart={bootAutoStart}
+                        tauriApi={tauriApi}
+                        tray={tray}
+                        onAllowCorsChange={setAllowCors}
+                        onBootAutoStartChange={setBootAutoStart}
+                        onTauriApiChange={setTauriApi}
+                        onTrayChange={setTray}
+                        windowConfig={windowConfig}
+                        onWindowConfigChange={(patch) =>
+                            setWindowConfig((prev) => ({ ...prev, ...patch }))
+                        }
                         disabled
                         disabledTitle={t.featureComingSoon}
                     />

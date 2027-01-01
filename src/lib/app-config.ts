@@ -57,11 +57,22 @@ export type WindowConfig = {
     proxyUrl: string | null
     useHttpsScheme: boolean
     zoomHotkeysEnabled: boolean
+    /** Page zoom. `1` is 100%. Reapplied on each load so the scale stays fixed. */
+    zoomFactor: number
     acceptFirstMouse: boolean
     create: boolean
     backgroundColor: string | null
     backgroundThrottling: boolean | null
     javascriptDisabled: boolean
+    /** Window origin; null lets the OS place the window. Ignored when `center` is true. */
+    x: number | null
+    y: number | null
+    focusable: boolean
+    preventOverflow: boolean
+    /** Windows WebView2 only. */
+    browserAcceleratorKeys: boolean
+    /** macOS only. */
+    allowLinkPreview: boolean
 }
 
 export type MobileConfig = {
@@ -128,6 +139,8 @@ export type DesktopConfig = {
     singleton: boolean
     disableContextMenu: boolean
     allowCors: boolean
+    /** 「系统托盘」. Minimize hides to tray; tray click restores the window. */
+    tray: boolean
     windowMode: string
     /** Persist-only; no dedicated UI. */
     author: string
@@ -253,6 +266,19 @@ function optNullableString(value: unknown): string | null {
 function optNullableBool(value: unknown): boolean | null {
     if (value == null) return null
     return Boolean(value)
+}
+
+/** Page zoom scale. Non-numeric values fall back; finite values clamp to 25%–300%. */
+export function normalizeZoomFactor(value: unknown, fallback = 1): number {
+    const n = Number(value)
+    if (!Number.isFinite(n)) return fallback
+    return Math.round(Math.min(3, Math.max(0.25, n)) * 100) / 100
+}
+
+function optNullableNumber(value: unknown): number | null {
+    if (value == null || value === '') return null
+    const n = Number(value)
+    return Number.isFinite(n) ? n : null
 }
 
 export function createDefaultDesktopIconTransform(): DesktopIconTransform {
@@ -479,6 +505,7 @@ export function normalizeAppConfig(
             windowIn.zoomHotkeysEnabled,
             d.window.zoomHotkeysEnabled,
         ),
+        zoomFactor: normalizeZoomFactor(windowIn.zoomFactor, d.window.zoomFactor),
         acceptFirstMouse: optBool(
             windowIn.acceptFirstMouse,
             d.window.acceptFirstMouse,
@@ -495,6 +522,27 @@ export function normalizeAppConfig(
         javascriptDisabled: optBool(
             windowIn.javascriptDisabled,
             d.window.javascriptDisabled,
+        ),
+        x:
+            windowIn.x === undefined
+                ? d.window.x
+                : optNullableNumber(windowIn.x),
+        y:
+            windowIn.y === undefined
+                ? d.window.y
+                : optNullableNumber(windowIn.y),
+        focusable: optBool(windowIn.focusable, d.window.focusable),
+        preventOverflow: optBool(
+            windowIn.preventOverflow,
+            d.window.preventOverflow,
+        ),
+        browserAcceleratorKeys: optBool(
+            windowIn.browserAcceleratorKeys,
+            d.window.browserAcceleratorKeys,
+        ),
+        allowLinkPreview: optBool(
+            windowIn.allowLinkPreview,
+            d.window.allowLinkPreview,
         ),
     }
 

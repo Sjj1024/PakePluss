@@ -1,5 +1,6 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow'
+import type { WindowConfig } from '@/lib/app-config'
 import { resolvePackIconPath } from '@/lib/pack-api'
 
 const PREVIEW_LABEL = 'preview'
@@ -19,6 +20,14 @@ export type PreviewWindowOptions = {
     devtools?: boolean
     /** When true, preview injects a context-menu block. */
     disableContextMenu?: boolean
+    /** When true, Windows preview passes `--disable-web-security`. */
+    allowCors?: boolean
+    /** When true, preview pages may call PacBao Tauri APIs. */
+    tauriApi?: boolean
+    /** When true, preview minimize hides to tray; tray click restores. */
+    tray?: boolean
+    /** Packed window options applied before the preview is created. */
+    window?: WindowConfig
     /** Fired when this preview window is destroyed. */
     onClosed?: () => void
 }
@@ -60,6 +69,9 @@ export async function openPreviewWindow(
     const injectJs = options.injectJs ?? ''
     const devtools = options.devtools === true
     const disableContextMenu = options.disableContextMenu === true
+    const allowCors = options.allowCors === true
+    const tauriApi = options.tauriApi === true
+    const tray = options.tray === true
 
     const iconPath = options.icon?.trim()
         ? await resolvePackIconPath(options.icon, options.appId).catch(
@@ -76,6 +88,10 @@ export async function openPreviewWindow(
         injectJs,
         devtools,
         disableContextMenu,
+        allowCors,
+        tauriApi,
+        tray,
+        window: options.window ?? null,
     })
 
     const preview = await WebviewWindow.getByLabel(PREVIEW_LABEL)

@@ -1,16 +1,18 @@
 'use client'
 
-import { useState } from 'react'
 import {
     formCheckboxClass,
     formInputClass,
     formLabelClass,
 } from '@/components/app-detail/form-field-styles'
+import { FormSingleSelect } from '@/components/app-detail/form-single-select'
+import { normalizeZoomFactor, type WindowConfig } from '@/lib/app-config'
 
 export const DESKTOP_FEATURE_KEYS = [
     'allowCors',
     'bootAutoStart',
     'tauriApi',
+    'tray',
 ] as const
 
 export type DesktopFeatureKey = (typeof DESKTOP_FEATURE_KEYS)[number]
@@ -23,6 +25,7 @@ export const DESKTOP_WINDOW_OPTION_KEYS = [
     'resizable',
     'fullscreen',
     'focus',
+    'focusable',
     'transparent',
     'maximized',
     'visible',
@@ -39,6 +42,9 @@ export const DESKTOP_WINDOW_OPTION_KEYS = [
     'zoomHotkeysEnabled',
     'javascriptDisabled',
     'incognito',
+    'preventOverflow',
+    'browserAcceleratorKeys',
+    'allowLinkPreview',
 ] as const
 
 export type DesktopWindowOptionKey =
@@ -51,13 +57,41 @@ export type DesktopConfigLabels = {
     windowOptions: Record<DesktopWindowOptionKey, string>
     additionalBrowserArgsLabel: string
     additionalBrowserArgsPlaceholder: string
+    minWidth: string
+    minHeight: string
+    maxWidth: string
+    maxHeight: string
+    posX: string
+    posY: string
+    zoomPercent: string
+    theme: string
+    themeSystem: string
+    themeLight: string
+    themeDark: string
+    titleBarStyle: string
+    titleBarVisible: string
+    titleBarTransparent: string
+    titleBarOverlay: string
+    backgroundColor: string
+    backgroundColorPlaceholder: string
+    backgroundThrottling: string
 }
 
 type DesktopConfigSectionProps = {
     labels: DesktopConfigLabels
     additionalBrowserArgs: string
     onAdditionalBrowserArgsChange: (value: string) => void
-    /** When true, checkboxes and inputs cannot be changed. */
+    allowCors: boolean
+    bootAutoStart: boolean
+    tauriApi: boolean
+    tray: boolean
+    onAllowCorsChange: (next: boolean) => void
+    onBootAutoStartChange: (next: boolean) => void
+    onTauriApiChange: (next: boolean) => void
+    onTrayChange: (next: boolean) => void
+    windowConfig: WindowConfig
+    onWindowConfigChange: (patch: Partial<WindowConfig>) => void
+    /** When true, unimplemented inputs such as Additional Browser Args cannot be changed. */
     disabled?: boolean
     disabledTitle?: string
 }
@@ -68,68 +102,27 @@ const cardClass =
 const cardTitleClass =
     'text-base font-semibold tracking-tight text-zinc-900 dark:text-white'
 
-const DEFAULT_FEATURES: Record<DesktopFeatureKey, boolean> = {
-    allowCors: false,
-    bootAutoStart: false,
-    tauriApi: true,
-}
-
-const DEFAULT_WINDOW_OPTIONS: Record<DesktopWindowOptionKey, boolean> = {
-    dragDropEnabled: true,
-    center: false,
-    closable: true,
-    resizable: true,
-    fullscreen: false,
-    focus: true,
-    transparent: false,
-    maximized: false,
-    visible: true,
-    decorations: true,
-    alwaysOnTop: false,
-    alwaysOnBottom: false,
-    contentProtected: false,
-    skipTaskbar: false,
-    shadow: true,
-    maximizable: true,
-    minimizable: true,
-    acceptFirstMouse: false,
-    hiddenTitle: false,
-    zoomHotkeysEnabled: false,
-    javascriptDisabled: false,
-    incognito: false,
-}
-
 function CheckboxRow({
     id,
     label,
     checked,
     onChange,
-    disabled,
-    disabledTitle,
 }: {
     id: string
     label: string
     checked: boolean
     onChange: (next: boolean) => void
-    disabled?: boolean
-    disabledTitle?: string
 }) {
     return (
         <label
             htmlFor={id}
-            title={disabled ? disabledTitle : undefined}
-            className={`flex items-center gap-2.5 rounded-xl px-2 py-2.5 ${
-                disabled
-                    ? 'cursor-not-allowed opacity-60'
-                    : 'cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800/60'
-            }`}
+            className="flex cursor-pointer items-center gap-2.5 rounded-xl px-2 py-2.5 hover:bg-zinc-50 dark:hover:bg-zinc-800/60"
         >
             <input
                 id={id}
                 type="checkbox"
                 className={formCheckboxClass}
                 checked={checked}
-                disabled={disabled}
                 onChange={(e) => onChange(e.target.checked)}
             />
             <span className="min-w-0 text-sm text-zinc-800 dark:text-zinc-200">
@@ -139,27 +132,137 @@ function CheckboxRow({
     )
 }
 
-/** Desktop config UI: feature + window option checkboxes. Local state only
- *  except additionalBrowserArgs which is owned by the parent form. */
+function NumberField({
+    id,
+    label,
+    value,
+    onChange,
+}: {
+    id: string
+    label: string
+    value: number | null
+    onChange: (next: number | null) => void
+}) {
+    return (
+        <div className="flex flex-col gap-2">
+            <label htmlFor={id} className={formLabelClass}>
+                {label}
+            </label>
+            <input
+                id={id}
+                type="number"
+                className={formInputClass}
+                value={value ?? ''}
+                onChange={(e) => {
+                    const raw = e.target.value.trim()
+                    if (!raw) {
+                        onChange(null)
+                        return
+                    }
+                    const n = Number(raw)
+                    onChange(Number.isFinite(n) ? n : null)
+                }}
+            />
+        </div>
+    )
+}
+
+function ZoomPercentSlider({
+    label,
+    zoomFactor,
+    onChange,
+}: {
+    label: string
+    zoomFactor: number
+    onChange: (next: number) => void
+}) {
+    const percent = Math.min(300, Math.max(25, Math.round(zoomFactor * 100)))
+    return (
+        <div className="flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-3">
+                <label htmlFor="desktop-window-zoom" className={formLabelClass}>
+                    {label}
+                </label>
+                <span className="text-sm tabular-nums text-zinc-600 dark:text-zinc-300">
+                    {percent}%
+                </span>
+            </div>
+            <input
+                id="desktop-window-zoom"
+                type="range"
+                min={25}
+                max={300}
+                step={1}
+                value={percent}
+                aria-valuemin={25}
+                aria-valuemax={300}
+                aria-valuenow={percent}
+                className="form-slider h-12 w-full cursor-pointer"
+                onChange={(e) =>
+                    onChange(normalizeZoomFactor(Number(e.target.value) / 100, zoomFactor))
+                }
+            />
+        </div>
+    )
+}
+
+function windowOptionChecked(
+    windowConfig: WindowConfig,
+    key: DesktopWindowOptionKey,
+): boolean {
+    return Boolean(windowConfig[key])
+}
+
+/** Desktop config UI: live feature switches and Tauri window options. */
 export function DesktopConfigSection({
     labels,
     additionalBrowserArgs,
     onAdditionalBrowserArgsChange,
+    allowCors,
+    bootAutoStart,
+    tauriApi,
+    tray,
+    onAllowCorsChange,
+    onBootAutoStartChange,
+    onTauriApiChange,
+    onTrayChange,
+    windowConfig,
+    onWindowConfigChange,
     disabled = false,
     disabledTitle,
 }: DesktopConfigSectionProps) {
-    const [features, setFeatures] = useState(DEFAULT_FEATURES)
-    const [windowOptions, setWindowOptions] = useState(DEFAULT_WINDOW_OPTIONS)
+    function featureChecked(key: DesktopFeatureKey): boolean {
+        if (key === 'allowCors') return allowCors
+        if (key === 'bootAutoStart') return bootAutoStart
+        if (key === 'tauriApi') return tauriApi
+        return tray
+    }
 
     function setFeature(key: DesktopFeatureKey, next: boolean) {
-        if (disabled) return
-        setFeatures((prev) => ({ ...prev, [key]: next }))
+        if (key === 'allowCors') {
+            onAllowCorsChange(next)
+            return
+        }
+        if (key === 'bootAutoStart') {
+            onBootAutoStartChange(next)
+            return
+        }
+        if (key === 'tauriApi') {
+            onTauriApiChange(next)
+            return
+        }
+        onTrayChange(next)
     }
 
-    function setWindowOption(key: DesktopWindowOptionKey, next: boolean) {
-        if (disabled) return
-        setWindowOptions((prev) => ({ ...prev, [key]: next }))
-    }
+    const themeValue =
+        windowConfig.theme === 'light' || windowConfig.theme === 'dark'
+            ? windowConfig.theme
+            : 'system'
+    const titleBarValue =
+        windowConfig.titleBarStyle === 'Transparent' ||
+        windowConfig.titleBarStyle === 'Overlay'
+            ? windowConfig.titleBarStyle
+            : 'Visible'
 
     return (
         <div className="flex w-full flex-col gap-5">
@@ -176,9 +279,7 @@ export function DesktopConfigSection({
                             key={key}
                             id={`desktop-feature-${key}`}
                             label={labels.features[key]}
-                            checked={features[key]}
-                            disabled={disabled}
-                            disabledTitle={disabledTitle}
+                            checked={featureChecked(key)}
                             onChange={(next) => setFeature(key, next)}
                         />
                     ))}
@@ -195,18 +296,165 @@ export function DesktopConfigSection({
                 >
                     {labels.windowOptionsTitle}
                 </h3>
+                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <NumberField
+                        id="desktop-window-min-width"
+                        label={labels.minWidth}
+                        value={windowConfig.minWidth}
+                        onChange={(minWidth) =>
+                            onWindowConfigChange({
+                                minWidth: minWidth ?? windowConfig.minWidth,
+                            })
+                        }
+                    />
+                    <NumberField
+                        id="desktop-window-min-height"
+                        label={labels.minHeight}
+                        value={windowConfig.minHeight}
+                        onChange={(minHeight) =>
+                            onWindowConfigChange({
+                                minHeight: minHeight ?? windowConfig.minHeight,
+                            })
+                        }
+                    />
+                    <NumberField
+                        id="desktop-window-max-width"
+                        label={labels.maxWidth}
+                        value={windowConfig.maxWidth}
+                        onChange={(maxWidth) =>
+                            onWindowConfigChange({
+                                maxWidth: maxWidth ?? windowConfig.maxWidth,
+                            })
+                        }
+                    />
+                    <NumberField
+                        id="desktop-window-max-height"
+                        label={labels.maxHeight}
+                        value={windowConfig.maxHeight}
+                        onChange={(maxHeight) =>
+                            onWindowConfigChange({
+                                maxHeight: maxHeight ?? windowConfig.maxHeight,
+                            })
+                        }
+                    />
+                    <NumberField
+                        id="desktop-window-x"
+                        label={labels.posX}
+                        value={windowConfig.x}
+                        onChange={(x) => onWindowConfigChange({ x })}
+                    />
+                    <NumberField
+                        id="desktop-window-y"
+                        label={labels.posY}
+                        value={windowConfig.y}
+                        onChange={(y) => onWindowConfigChange({ y })}
+                    />
+                    <div className="flex flex-col gap-2">
+                        <label
+                            htmlFor="desktop-window-theme"
+                            className={formLabelClass}
+                        >
+                            {labels.theme}
+                        </label>
+                        <FormSingleSelect
+                            aria-label={labels.theme}
+                            value={themeValue}
+                            options={[
+                                { value: 'system', label: labels.themeSystem },
+                                { value: 'light', label: labels.themeLight },
+                                { value: 'dark', label: labels.themeDark },
+                            ]}
+                            onChange={(theme) =>
+                                onWindowConfigChange({
+                                    theme: theme === 'system' ? null : theme,
+                                })
+                            }
+                        />
+                    </div>
+                    <div className="flex flex-col gap-2">
+                        <label
+                            htmlFor="desktop-window-title-bar"
+                            className={formLabelClass}
+                        >
+                            {labels.titleBarStyle}
+                        </label>
+                        <FormSingleSelect
+                            aria-label={labels.titleBarStyle}
+                            value={titleBarValue}
+                            options={[
+                                {
+                                    value: 'Visible',
+                                    label: labels.titleBarVisible,
+                                },
+                                {
+                                    value: 'Transparent',
+                                    label: labels.titleBarTransparent,
+                                },
+                                {
+                                    value: 'Overlay',
+                                    label: labels.titleBarOverlay,
+                                },
+                            ]}
+                            onChange={(titleBarStyle) =>
+                                onWindowConfigChange({ titleBarStyle })
+                            }
+                        />
+                    </div>
+                </div>
+                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="flex flex-col gap-2">
+                        <label
+                            htmlFor="desktop-window-background"
+                            className={formLabelClass}
+                        >
+                            {labels.backgroundColor}
+                        </label>
+                        <input
+                            id="desktop-window-background"
+                            type="text"
+                            className={formInputClass}
+                            value={windowConfig.backgroundColor ?? ''}
+                            placeholder={labels.backgroundColorPlaceholder}
+                            autoComplete="off"
+                            spellCheck={false}
+                            onChange={(e) =>
+                                onWindowConfigChange({
+                                    backgroundColor:
+                                        e.target.value.trim() || null,
+                                })
+                            }
+                        />
+                    </div>
+                    <ZoomPercentSlider
+                        label={labels.zoomPercent}
+                        zoomFactor={windowConfig.zoomFactor}
+                        onChange={(zoomFactor) =>
+                            onWindowConfigChange({ zoomFactor })
+                        }
+                    />
+                </div>
                 <div className="mt-4 grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                     {DESKTOP_WINDOW_OPTION_KEYS.map((key) => (
                         <CheckboxRow
                             key={key}
                             id={`desktop-window-${key}`}
                             label={labels.windowOptions[key]}
-                            checked={windowOptions[key]}
-                            disabled={disabled}
-                            disabledTitle={disabledTitle}
-                            onChange={(next) => setWindowOption(key, next)}
+                            checked={windowOptionChecked(windowConfig, key)}
+                            onChange={(next) =>
+                                onWindowConfigChange({ [key]: next })
+                            }
                         />
                     ))}
+                    <CheckboxRow
+                        id="desktop-window-backgroundThrottling"
+                        label={labels.backgroundThrottling}
+                        checked={windowConfig.backgroundThrottling === true}
+                        onChange={(next) =>
+                            onWindowConfigChange({
+                                backgroundThrottling: next ? true : null,
+                            })
+                        }
+                    />
                 </div>
             </section>
 

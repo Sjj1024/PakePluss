@@ -102,6 +102,16 @@ export type AppProject = {
     devtools: boolean
     /** 「禁止右键」— pack/preview injects context-menu block when true. */
     disableContextMenu: boolean
+    /** 「允许 CORS」— Windows pack/preview passes `--disable-web-security`. */
+    allowCors: boolean
+    /** 「开机自启」— Windows / macOS shells register a login item when true. */
+    bootAutoStart: boolean
+    /** 「Tauri API」— packed shells and preview expose APIs to any page. */
+    tauriApi: boolean
+    /** 「系统托盘」— minimize hides to tray; tray click restores the window. */
+    tray: boolean
+    /** Desktop window options packed into Windows / macOS shells and preview. */
+    window?: import('@/lib/app-config').WindowConfig
     sourceType: string
     htmlDir: string
     htmlEntry: string

@@ -2,9 +2,13 @@
 
 import { useEffect } from 'react'
 import { isTauri } from '@tauri-apps/api/core'
+import {
+    areDevtoolsHotkeysUnlocked,
+    isDevtoolsHotkey,
+} from '@/lib/devtools-hotkey'
 import { openExternal } from '@/lib/open-external'
 
-/** Desktop shell bootstrap: external links + disable native context menu. */
+/** Desktop shell bootstrap: external links, context menu, and DevTools hotkeys. */
 export function TauriBootstrap() {
     useEffect(() => {
         if (!isTauri()) return
@@ -33,7 +37,16 @@ export function TauriBootstrap() {
             event.preventDefault()
         }
 
+        /** Capture-phase backup if the document-start blocker has not run yet. */
+        function handleDevtoolsHotkey(event: KeyboardEvent) {
+            if (areDevtoolsHotkeysUnlocked()) return
+            if (!isDevtoolsHotkey(event)) return
+            event.preventDefault()
+            event.stopImmediatePropagation()
+        }
+
         document.addEventListener('click', handleClick)
+        document.addEventListener('keydown', handleDevtoolsHotkey, true)
         // Keep native right-click in dev for inspect / debugging.
         const blockContextMenu = process.env.NODE_ENV !== 'development'
         if (blockContextMenu) {
@@ -41,6 +54,7 @@ export function TauriBootstrap() {
         }
         return () => {
             document.removeEventListener('click', handleClick)
+            document.removeEventListener('keydown', handleDevtoolsHotkey, true)
             if (blockContextMenu) {
                 document.removeEventListener('contextmenu', handleContextMenu)
             }

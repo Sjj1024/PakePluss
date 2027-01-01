@@ -224,6 +224,7 @@ export type AppDetailStrings = {
     desktopFeatureDisableContextMenu: string
     desktopFeatureAllowCors: string
     desktopFeatureBootAutoStart: string
+    desktopFeatureTray: string
     desktopWinDragDropEnabled: string
     desktopWinCenter: string
     desktopWinClosable: string
@@ -248,6 +249,27 @@ export type AppDetailStrings = {
     desktopWinBackgroundThrottling: string
     desktopWinJavascriptDisabled: string
     desktopWinIncognito: string
+    desktopWinFocusable: string
+    desktopWinPreventOverflow: string
+    desktopWinBrowserAcceleratorKeys: string
+    desktopWinAllowLinkPreview: string
+    desktopWinMinWidth: string
+    desktopWinMinHeight: string
+    desktopWinMaxWidth: string
+    desktopWinMaxHeight: string
+    desktopWinPosX: string
+    desktopWinPosY: string
+    desktopWinZoomPercent: string
+    desktopWinTheme: string
+    desktopWinThemeSystem: string
+    desktopWinThemeLight: string
+    desktopWinThemeDark: string
+    desktopWinTitleBarStyle: string
+    desktopWinTitleBarVisible: string
+    desktopWinTitleBarTransparent: string
+    desktopWinTitleBarOverlay: string
+    desktopWinBackgroundColor: string
+    desktopWinBackgroundColorPlaceholder: string
     startupSplashTitle: string
     startupSplashEnabled: string
     startupSplashImage: string
