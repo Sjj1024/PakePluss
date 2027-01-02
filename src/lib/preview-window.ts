@@ -26,6 +26,8 @@ export type PreviewWindowOptions = {
     tauriApi?: boolean
     /** When true, preview minimize hides to tray; tray click restores. */
     tray?: boolean
+    /** When true, preview pages may call Notification.requestPermission / new Notification. */
+    notificationApi?: boolean
     /** Packed window options applied before the preview is created. */
     window?: WindowConfig
     /** Fired when this preview window is destroyed. */
@@ -72,6 +74,7 @@ export async function openPreviewWindow(
     const allowCors = options.allowCors === true
     const tauriApi = options.tauriApi === true
     const tray = options.tray === true
+    const notificationApi = options.notificationApi === true
 
     const iconPath = options.icon?.trim()
         ? await resolvePackIconPath(options.icon, options.appId).catch(
@@ -91,6 +94,7 @@ export async function openPreviewWindow(
         allowCors,
         tauriApi,
         tray,
+        notificationApi,
         window: options.window ?? null,
     })
 

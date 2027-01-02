@@ -224,6 +224,7 @@ export const enAppDetailStrings = {
     desktopFeatureAllowCors: 'Allow CORS',
     desktopFeatureBootAutoStart: 'Launch on boot',
     desktopFeatureTray: 'System tray',
+    desktopFeatureNotificationApi: 'Notification API',
     desktopWinDragDropEnabled: 'Drag & drop',
     desktopWinCenter: 'Center',
     desktopWinClosable: 'Closable',

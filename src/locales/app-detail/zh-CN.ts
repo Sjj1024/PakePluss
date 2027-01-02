@@ -220,6 +220,7 @@ export const zhCNAppDetailStrings = {
     desktopFeatureAllowCors: '允许 CORS',
     desktopFeatureBootAutoStart: '开机自启',
     desktopFeatureTray: '系统托盘',
+    desktopFeatureNotificationApi: '通知API',
     desktopWinDragDropEnabled: '允许拖放',
     desktopWinCenter: '窗口居中',
     desktopWinClosable: '可关闭',

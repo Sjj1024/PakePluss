@@ -220,6 +220,7 @@ export const zhTWAppDetailStrings = {
     desktopFeatureAllowCors: '允許 CORS',
     desktopFeatureBootAutoStart: '開機自啟',
     desktopFeatureTray: '系統匣',
+    desktopFeatureNotificationApi: '通知API',
     desktopWinDragDropEnabled: '允許拖放',
     desktopWinCenter: '窗口置中',
     desktopWinClosable: '可關閉',

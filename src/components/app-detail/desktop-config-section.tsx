@@ -13,6 +13,7 @@ export const DESKTOP_FEATURE_KEYS = [
     'bootAutoStart',
     'tauriApi',
     'tray',
+    'notificationApi',
 ] as const
 
 export type DesktopFeatureKey = (typeof DESKTOP_FEATURE_KEYS)[number]
@@ -85,10 +86,12 @@ type DesktopConfigSectionProps = {
     bootAutoStart: boolean
     tauriApi: boolean
     tray: boolean
+    notificationApi: boolean
     onAllowCorsChange: (next: boolean) => void
     onBootAutoStartChange: (next: boolean) => void
     onTauriApiChange: (next: boolean) => void
     onTrayChange: (next: boolean) => void
+    onNotificationApiChange: (next: boolean) => void
     windowConfig: WindowConfig
     onWindowConfigChange: (patch: Partial<WindowConfig>) => void
     /** When true, unimplemented inputs such as Additional Browser Args cannot be changed. */
@@ -222,10 +225,12 @@ export function DesktopConfigSection({
     bootAutoStart,
     tauriApi,
     tray,
+    notificationApi,
     onAllowCorsChange,
     onBootAutoStartChange,
     onTauriApiChange,
     onTrayChange,
+    onNotificationApiChange,
     windowConfig,
     onWindowConfigChange,
     disabled = false,
@@ -235,7 +240,8 @@ export function DesktopConfigSection({
         if (key === 'allowCors') return allowCors
         if (key === 'bootAutoStart') return bootAutoStart
         if (key === 'tauriApi') return tauriApi
-        return tray
+        if (key === 'tray') return tray
+        return notificationApi === true
     }
 
     function setFeature(key: DesktopFeatureKey, next: boolean) {
@@ -251,7 +257,11 @@ export function DesktopConfigSection({
             onTauriApiChange(next)
             return
         }
-        onTrayChange(next)
+        if (key === 'tray') {
+            onTrayChange(next)
+            return
+        }
+        onNotificationApiChange(next)
     }
 
     const themeValue =

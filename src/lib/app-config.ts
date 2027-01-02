@@ -141,6 +141,8 @@ export type DesktopConfig = {
     allowCors: boolean
     /** 「系统托盘」. Minimize hides to tray; tray click restores the window. */
     tray: boolean
+    /** 「通知API」. Page JS may call the standard Notification API. */
+    notificationApi: boolean
     windowMode: string
     /** Persist-only; no dedicated UI. */
     author: string
@@ -361,6 +363,7 @@ export function createDefaultDesktopConfig(
     return {
         ...base,
         ...overrides,
+        notificationApi: optBool(overrides.notificationApi, base.notificationApi),
         iconTransform: {
             ...base.iconTransform,
             ...(overrides.iconTransform ?? {}),

@@ -226,6 +226,7 @@ export const koAppDetailStrings = {
     desktopFeatureAllowCors: 'CORS 허용',
     desktopFeatureBootAutoStart: '부팅 시 자동 실행',
     desktopFeatureTray: '시스템 트레이',
+    desktopFeatureNotificationApi: '알림 API',
     desktopWinDragDropEnabled: '드래그 앤 드롭',
     desktopWinCenter: '창 가운데',
     desktopWinClosable: '닫기 가능',

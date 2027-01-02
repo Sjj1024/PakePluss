@@ -213,6 +213,7 @@ type FormSnapshotInput = {
     bootAutoStart: boolean
     tauriApi: boolean
     tray: boolean
+    notificationApi: boolean
     windowMode: WindowMode
     windowWidth: number
     windowHeight: number
@@ -254,6 +255,7 @@ function buildFormSnapshot(input: FormSnapshotInput): string {
         bootAutoStart: input.bootAutoStart,
         tauriApi: input.tauriApi,
         tray: input.tray,
+        notificationApi: input.notificationApi,
         windowMode: input.windowMode,
         windowWidth: input.windowWidth,
         windowHeight: input.windowHeight,
@@ -315,6 +317,7 @@ function buildLocalPackProject(input: {
     bootAutoStart: boolean
     tauriApi: boolean
     tray: boolean
+    notificationApi: boolean
     windowWidth: number
     windowHeight: number
     window: WindowConfig
@@ -364,6 +367,7 @@ function buildLocalPackProject(input: {
         bootAutoStart: input.bootAutoStart,
         tauriApi: input.tauriApi,
         tray: input.tray,
+        notificationApi: input.notificationApi,
         sourceType: htmlDir ? 'html' : 'url',
         htmlDir,
         htmlEntry: htmlDir ? input.htmlEntry.trim() : '',
@@ -682,6 +686,7 @@ function desktopConfigLabels(t: AppDetailStrings): DesktopConfigLabels {
             bootAutoStart: t.desktopFeatureBootAutoStart,
             tauriApi: t.desktopWinTauriApi,
             tray: t.desktopFeatureTray,
+            notificationApi: t.desktopFeatureNotificationApi,
         },
         windowOptions: desktopWindowOptionLabels(t),
         additionalBrowserArgsLabel: t.additionalBrowserArgsLabel,
@@ -843,6 +848,7 @@ export function AppDetailPageClient() {
     const [bootAutoStart, setBootAutoStart] = useState(false)
     const [tauriApi, setTauriApi] = useState(true)
     const [tray, setTray] = useState(false)
+    const [notificationApi, setNotificationApi] = useState(false)
     const [safeArea, setSafeArea] = useState<PhoneSafeAreaKey>('all')
     const [orientation, setOrientation] = useState<PhoneOrientationKey>('all')
     const [splashImage, setSplashImage] = useState('')
@@ -906,6 +912,7 @@ export function AppDetailPageClient() {
         bootAutoStart,
         tauriApi,
         tray,
+        notificationApi,
         windowMode,
         windowWidth,
         windowHeight,
@@ -943,6 +950,7 @@ export function AppDetailPageClient() {
         bootAutoStart,
         tauriApi,
         tray,
+        notificationApi,
         windowMode,
         windowWidth,
         windowHeight,
@@ -1038,6 +1046,7 @@ export function AppDetailPageClient() {
         const nextBootAutoStart = project.mobile.bootAutoStart
         const nextTauriApi = desktop.tauriApi
         const nextTray = desktop.tray
+        const nextNotificationApi = desktop.notificationApi === true
         const nextSafeArea = normalizePhoneSafeArea(project.mobile.safeArea)
         const nextOrientation = normalizePhoneOrientation(
             project.mobile.orientation,
@@ -1072,6 +1081,7 @@ export function AppDetailPageClient() {
         setBootAutoStart(nextBootAutoStart)
         setTauriApi(nextTauriApi)
         setTray(nextTray)
+        setNotificationApi(nextNotificationApi)
         setSafeArea(nextSafeArea)
         setOrientation(nextOrientation)
         setSplashImage(nextSplashImage)
@@ -1103,6 +1113,7 @@ export function AppDetailPageClient() {
             bootAutoStart: nextBootAutoStart,
             tauriApi: nextTauriApi,
             tray: nextTray,
+            notificationApi: nextNotificationApi,
             windowMode: nextWindowMode,
             windowWidth: win.width,
             windowHeight: win.height,
@@ -1220,6 +1231,7 @@ export function AppDetailPageClient() {
                     allowCors,
                     tauriApi,
                     tray,
+                    notificationApi,
                     window: {
                         ...windowConfig,
                         width: windowWidth,
@@ -1571,6 +1583,7 @@ export function AppDetailPageClient() {
                     bootAutoStart,
                     tauriApi,
                     tray,
+                    notificationApi,
                     windowWidth,
                     windowHeight,
                     window: windowConfig,
@@ -1635,6 +1648,7 @@ export function AppDetailPageClient() {
                                 allowCors,
                                 tauriApi,
                                 tray,
+                                notificationApi,
                                 windowMode,
                                 additionalBrowserArgs,
                                 iconTransform,
@@ -1730,6 +1744,7 @@ export function AppDetailPageClient() {
                     allowCors,
                     tauriApi,
                     tray,
+                    notificationApi,
                     windowMode,
                     additionalBrowserArgs,
                 },
@@ -1802,6 +1817,7 @@ export function AppDetailPageClient() {
                             allowCors,
                             tauriApi,
                             tray,
+                            notificationApi,
                             windowMode,
                             additionalBrowserArgs,
                         },
@@ -1862,6 +1878,7 @@ export function AppDetailPageClient() {
                             allowCors,
                             tauriApi,
                             tray,
+                            notificationApi,
                             windowMode,
                             additionalBrowserArgs,
                         },
@@ -1966,6 +1983,7 @@ export function AppDetailPageClient() {
                 allowCors: form.allowCors,
                 tauriApi: form.tauriApi,
                 tray: form.tray,
+                notificationApi: form.notificationApi,
                 windowMode: form.windowMode,
                 additionalBrowserArgs: form.additionalBrowserArgs.trim(),
             }
@@ -2034,6 +2052,7 @@ export function AppDetailPageClient() {
                 bootAutoStart: form.bootAutoStart,
                 tauriApi: form.tauriApi,
                 tray: form.tray,
+                notificationApi: form.notificationApi,
                 windowMode: form.windowMode,
                 windowWidth: form.windowWidth,
                 windowHeight: form.windowHeight,
@@ -2134,6 +2153,7 @@ export function AppDetailPageClient() {
             bootAutoStart,
             tauriApi,
             tray,
+            notificationApi,
             windowMode,
             windowWidth,
             windowHeight,
@@ -2178,6 +2198,7 @@ export function AppDetailPageClient() {
         bootAutoStart,
         tauriApi,
         tray,
+        notificationApi,
         windowMode,
         windowWidth,
         windowHeight,
@@ -3027,18 +3048,6 @@ export function AppDetailPageClient() {
                                             checked: disableContextMenu,
                                             onChange: setDisableContextMenu,
                                         },
-                                        {
-                                            id: 'allow-cors',
-                                            label: t.desktopFeatureAllowCors,
-                                            checked: allowCors,
-                                            onChange: setAllowCors,
-                                        },
-                                        {
-                                            id: 'boot-auto-start',
-                                            label: t.desktopFeatureBootAutoStart,
-                                            checked: bootAutoStart,
-                                            onChange: setBootAutoStart,
-                                        },
                                     ] as const
                                 ).map((item) => (
                                     <label
@@ -3087,10 +3096,12 @@ export function AppDetailPageClient() {
                         bootAutoStart={bootAutoStart}
                         tauriApi={tauriApi}
                         tray={tray}
+                        notificationApi={notificationApi}
                         onAllowCorsChange={setAllowCors}
                         onBootAutoStartChange={setBootAutoStart}
                         onTauriApiChange={setTauriApi}
                         onTrayChange={setTray}
+                        onNotificationApiChange={setNotificationApi}
                         windowConfig={windowConfig}
                         onWindowConfigChange={(patch) =>
                             setWindowConfig((prev) => ({ ...prev, ...patch }))

@@ -226,6 +226,7 @@ export const jaAppDetailStrings = {
     desktopFeatureAllowCors: 'CORS を許可',
     desktopFeatureBootAutoStart: '起動時自動起動',
     desktopFeatureTray: 'システムトレイ',
+    desktopFeatureNotificationApi: '通知API',
     desktopWinDragDropEnabled: 'ドラッグ＆ドロップ',
     desktopWinCenter: '中央表示',
     desktopWinClosable: '閉じる可能',

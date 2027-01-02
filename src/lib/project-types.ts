@@ -110,6 +110,8 @@ export type AppProject = {
     tauriApi: boolean
     /** 「系统托盘」— minimize hides to tray; tray click restores the window. */
     tray: boolean
+    /** 「通知API」— page JS may call the standard Notification API. */
+    notificationApi: boolean
     /** Desktop window options packed into Windows / macOS shells and preview. */
     window?: import('@/lib/app-config').WindowConfig
     sourceType: string
