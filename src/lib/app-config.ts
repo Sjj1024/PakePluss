@@ -57,7 +57,7 @@ export type WindowConfig = {
     proxyUrl: string | null
     useHttpsScheme: boolean
     zoomHotkeysEnabled: boolean
-    /** Page zoom. `1` is 100%. Reapplied on each load so the scale stays fixed. */
+    /** Page zoom. `1` is 100%. Packed scale is the baseline; hotkey zoom is remembered when zoom hotkeys are on. */
     zoomFactor: number
     acceptFirstMouse: boolean
     create: boolean
@@ -69,7 +69,7 @@ export type WindowConfig = {
     y: number | null
     focusable: boolean
     preventOverflow: boolean
-    /** Windows WebView2 only. */
+    /** Browser keys. Windows WebView2 handles them natively; macOS Cmd+R reloads the page. */
     browserAcceleratorKeys: boolean
     /** macOS only. */
     allowLinkPreview: boolean
@@ -143,6 +143,12 @@ export type DesktopConfig = {
     tray: boolean
     /** 「通知API」. Page JS may call the standard Notification API. */
     notificationApi: boolean
+    /** 「文件下载」. Page downloads save to the OS Downloads folder. */
+    fileDownload: boolean
+    /** 「下载提示」. In-page toast when a download starts, finishes, or fails. */
+    downloadToast: boolean
+    /** 「下载通知」. System notice when a download finishes or fails. */
+    downloadNotify: boolean
     windowMode: string
     /** Persist-only; no dedicated UI. */
     author: string
@@ -364,6 +370,9 @@ export function createDefaultDesktopConfig(
         ...base,
         ...overrides,
         notificationApi: optBool(overrides.notificationApi, base.notificationApi),
+        fileDownload: optBool(overrides.fileDownload, base.fileDownload),
+        downloadToast: optBool(overrides.downloadToast, base.downloadToast),
+        downloadNotify: optBool(overrides.downloadNotify, base.downloadNotify),
         iconTransform: {
             ...base.iconTransform,
             ...(overrides.iconTransform ?? {}),

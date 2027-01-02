@@ -112,6 +112,12 @@ export type AppProject = {
     tray: boolean
     /** 「通知API」— page JS may call the standard Notification API. */
     notificationApi: boolean
+    /** 「文件下载」— page downloads save to the OS Downloads folder. */
+    fileDownload: boolean
+    /** 「下载提示」— in-page toast for download start / finish / fail. */
+    downloadToast: boolean
+    /** 「下载通知」— system notice when a download finishes or fails. */
+    downloadNotify: boolean
     /** Desktop window options packed into Windows / macOS shells and preview. */
     window?: import('@/lib/app-config').WindowConfig
     sourceType: string

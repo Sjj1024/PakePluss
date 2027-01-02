@@ -14,6 +14,9 @@ export const DESKTOP_FEATURE_KEYS = [
     'tauriApi',
     'tray',
     'notificationApi',
+    'fileDownload',
+    'downloadToast',
+    'downloadNotify',
 ] as const
 
 export type DesktopFeatureKey = (typeof DESKTOP_FEATURE_KEYS)[number]
@@ -87,11 +90,17 @@ type DesktopConfigSectionProps = {
     tauriApi: boolean
     tray: boolean
     notificationApi: boolean
+    fileDownload: boolean
+    downloadToast: boolean
+    downloadNotify: boolean
     onAllowCorsChange: (next: boolean) => void
     onBootAutoStartChange: (next: boolean) => void
     onTauriApiChange: (next: boolean) => void
     onTrayChange: (next: boolean) => void
     onNotificationApiChange: (next: boolean) => void
+    onFileDownloadChange: (next: boolean) => void
+    onDownloadToastChange: (next: boolean) => void
+    onDownloadNotifyChange: (next: boolean) => void
     windowConfig: WindowConfig
     onWindowConfigChange: (patch: Partial<WindowConfig>) => void
     /** When true, unimplemented inputs such as Additional Browser Args cannot be changed. */
@@ -226,11 +235,17 @@ export function DesktopConfigSection({
     tauriApi,
     tray,
     notificationApi,
+    fileDownload,
+    downloadToast,
+    downloadNotify,
     onAllowCorsChange,
     onBootAutoStartChange,
     onTauriApiChange,
     onTrayChange,
     onNotificationApiChange,
+    onFileDownloadChange,
+    onDownloadToastChange,
+    onDownloadNotifyChange,
     windowConfig,
     onWindowConfigChange,
     disabled = false,
@@ -241,7 +256,10 @@ export function DesktopConfigSection({
         if (key === 'bootAutoStart') return bootAutoStart
         if (key === 'tauriApi') return tauriApi
         if (key === 'tray') return tray
-        return notificationApi === true
+        if (key === 'notificationApi') return notificationApi === true
+        if (key === 'fileDownload') return fileDownload === true
+        if (key === 'downloadToast') return downloadToast === true
+        return downloadNotify === true
     }
 
     function setFeature(key: DesktopFeatureKey, next: boolean) {
@@ -261,7 +279,19 @@ export function DesktopConfigSection({
             onTrayChange(next)
             return
         }
-        onNotificationApiChange(next)
+        if (key === 'notificationApi') {
+            onNotificationApiChange(next)
+            return
+        }
+        if (key === 'fileDownload') {
+            onFileDownloadChange(next)
+            return
+        }
+        if (key === 'downloadToast') {
+            onDownloadToastChange(next)
+            return
+        }
+        onDownloadNotifyChange(next)
     }
 
     const themeValue =

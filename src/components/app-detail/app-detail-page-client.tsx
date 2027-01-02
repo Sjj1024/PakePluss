@@ -214,6 +214,9 @@ type FormSnapshotInput = {
     tauriApi: boolean
     tray: boolean
     notificationApi: boolean
+    fileDownload: boolean
+    downloadToast: boolean
+    downloadNotify: boolean
     windowMode: WindowMode
     windowWidth: number
     windowHeight: number
@@ -256,6 +259,9 @@ function buildFormSnapshot(input: FormSnapshotInput): string {
         tauriApi: input.tauriApi,
         tray: input.tray,
         notificationApi: input.notificationApi,
+        fileDownload: input.fileDownload,
+        downloadToast: input.downloadToast,
+        downloadNotify: input.downloadNotify,
         windowMode: input.windowMode,
         windowWidth: input.windowWidth,
         windowHeight: input.windowHeight,
@@ -318,6 +324,9 @@ function buildLocalPackProject(input: {
     tauriApi: boolean
     tray: boolean
     notificationApi: boolean
+    fileDownload: boolean
+    downloadToast: boolean
+    downloadNotify: boolean
     windowWidth: number
     windowHeight: number
     window: WindowConfig
@@ -368,6 +377,9 @@ function buildLocalPackProject(input: {
         tauriApi: input.tauriApi,
         tray: input.tray,
         notificationApi: input.notificationApi,
+        fileDownload: input.fileDownload,
+        downloadToast: input.downloadToast,
+        downloadNotify: input.downloadNotify,
         sourceType: htmlDir ? 'html' : 'url',
         htmlDir,
         htmlEntry: htmlDir ? input.htmlEntry.trim() : '',
@@ -687,6 +699,9 @@ function desktopConfigLabels(t: AppDetailStrings): DesktopConfigLabels {
             tauriApi: t.desktopWinTauriApi,
             tray: t.desktopFeatureTray,
             notificationApi: t.desktopFeatureNotificationApi,
+            fileDownload: t.desktopFeatureFileDownload,
+            downloadToast: t.desktopFeatureDownloadToast,
+            downloadNotify: t.desktopFeatureDownloadNotify,
         },
         windowOptions: desktopWindowOptionLabels(t),
         additionalBrowserArgsLabel: t.additionalBrowserArgsLabel,
@@ -849,6 +864,9 @@ export function AppDetailPageClient() {
     const [tauriApi, setTauriApi] = useState(true)
     const [tray, setTray] = useState(false)
     const [notificationApi, setNotificationApi] = useState(false)
+    const [fileDownload, setFileDownload] = useState(false)
+    const [downloadToast, setDownloadToast] = useState(false)
+    const [downloadNotify, setDownloadNotify] = useState(false)
     const [safeArea, setSafeArea] = useState<PhoneSafeAreaKey>('all')
     const [orientation, setOrientation] = useState<PhoneOrientationKey>('all')
     const [splashImage, setSplashImage] = useState('')
@@ -914,6 +932,9 @@ export function AppDetailPageClient() {
         tauriApi,
         tray,
         notificationApi,
+        fileDownload,
+        downloadToast,
+        downloadNotify,
         windowMode,
         windowWidth,
         windowHeight,
@@ -952,6 +973,9 @@ export function AppDetailPageClient() {
         tauriApi,
         tray,
         notificationApi,
+        fileDownload,
+        downloadToast,
+        downloadNotify,
         windowMode,
         windowWidth,
         windowHeight,
@@ -1048,6 +1072,9 @@ export function AppDetailPageClient() {
         const nextTauriApi = desktop.tauriApi
         const nextTray = desktop.tray
         const nextNotificationApi = desktop.notificationApi === true
+        const nextFileDownload = desktop.fileDownload === true
+        const nextDownloadToast = desktop.downloadToast === true
+        const nextDownloadNotify = desktop.downloadNotify === true
         const nextSafeArea = normalizePhoneSafeArea(project.mobile.safeArea)
         const nextOrientation = normalizePhoneOrientation(
             project.mobile.orientation,
@@ -1083,6 +1110,9 @@ export function AppDetailPageClient() {
         setTauriApi(nextTauriApi)
         setTray(nextTray)
         setNotificationApi(nextNotificationApi)
+        setFileDownload(nextFileDownload)
+        setDownloadToast(nextDownloadToast)
+        setDownloadNotify(nextDownloadNotify)
         setSafeArea(nextSafeArea)
         setOrientation(nextOrientation)
         setSplashImage(nextSplashImage)
@@ -1115,6 +1145,9 @@ export function AppDetailPageClient() {
             tauriApi: nextTauriApi,
             tray: nextTray,
             notificationApi: nextNotificationApi,
+            fileDownload: nextFileDownload,
+            downloadToast: nextDownloadToast,
+            downloadNotify: nextDownloadNotify,
             windowMode: nextWindowMode,
             windowWidth: win.width,
             windowHeight: win.height,
@@ -1236,6 +1269,9 @@ export function AppDetailPageClient() {
                     tauriApi,
                     tray,
                     notificationApi,
+                    fileDownload,
+                    downloadToast,
+                    downloadNotify,
                     window: {
                         ...windowConfig,
                         width: windowWidth,
@@ -1590,6 +1626,9 @@ export function AppDetailPageClient() {
                     tauriApi,
                     tray,
                     notificationApi,
+                    fileDownload,
+                    downloadToast,
+                    downloadNotify,
                     windowWidth,
                     windowHeight,
                     window: windowConfig,
@@ -1655,6 +1694,9 @@ export function AppDetailPageClient() {
                                 tauriApi,
                                 tray,
                                 notificationApi,
+                                fileDownload,
+                                downloadToast,
+                                downloadNotify,
                                 windowMode,
                                 additionalBrowserArgs,
                                 iconTransform,
@@ -1751,6 +1793,9 @@ export function AppDetailPageClient() {
                     tauriApi,
                     tray,
                     notificationApi,
+                    fileDownload,
+                    downloadToast,
+                    downloadNotify,
                     windowMode,
                     additionalBrowserArgs,
                 },
@@ -1824,6 +1869,9 @@ export function AppDetailPageClient() {
                             tauriApi,
                             tray,
                             notificationApi,
+                            fileDownload,
+                            downloadToast,
+                            downloadNotify,
                             windowMode,
                             additionalBrowserArgs,
                         },
@@ -1885,6 +1933,9 @@ export function AppDetailPageClient() {
                             tauriApi,
                             tray,
                             notificationApi,
+                            fileDownload,
+                            downloadToast,
+                            downloadNotify,
                             windowMode,
                             additionalBrowserArgs,
                         },
@@ -1990,6 +2041,9 @@ export function AppDetailPageClient() {
                 tauriApi: form.tauriApi,
                 tray: form.tray,
                 notificationApi: form.notificationApi,
+                fileDownload: form.fileDownload,
+                downloadToast: form.downloadToast,
+                downloadNotify: form.downloadNotify,
                 windowMode: form.windowMode,
                 additionalBrowserArgs: form.additionalBrowserArgs.trim(),
             }
@@ -2059,6 +2113,9 @@ export function AppDetailPageClient() {
                 tauriApi: form.tauriApi,
                 tray: form.tray,
                 notificationApi: form.notificationApi,
+                fileDownload: form.fileDownload,
+                downloadToast: form.downloadToast,
+                downloadNotify: form.downloadNotify,
                 windowMode: form.windowMode,
                 windowWidth: form.windowWidth,
                 windowHeight: form.windowHeight,
@@ -2160,6 +2217,9 @@ export function AppDetailPageClient() {
             tauriApi,
             tray,
             notificationApi,
+            fileDownload,
+            downloadToast,
+            downloadNotify,
             windowMode,
             windowWidth,
             windowHeight,
@@ -2205,6 +2265,9 @@ export function AppDetailPageClient() {
         tauriApi,
         tray,
         notificationApi,
+        fileDownload,
+        downloadToast,
+        downloadNotify,
         windowMode,
         windowWidth,
         windowHeight,
@@ -3103,11 +3166,17 @@ export function AppDetailPageClient() {
                         tauriApi={tauriApi}
                         tray={tray}
                         notificationApi={notificationApi}
+                        fileDownload={fileDownload}
+                        downloadToast={downloadToast}
+                        downloadNotify={downloadNotify}
                         onAllowCorsChange={setAllowCors}
                         onBootAutoStartChange={setBootAutoStart}
                         onTauriApiChange={setTauriApi}
                         onTrayChange={setTray}
                         onNotificationApiChange={setNotificationApi}
+                        onFileDownloadChange={setFileDownload}
+                        onDownloadToastChange={setDownloadToast}
+                        onDownloadNotifyChange={setDownloadNotify}
                         windowConfig={windowConfig}
                         onWindowConfigChange={(patch) =>
                             setWindowConfig((prev) => ({ ...prev, ...patch }))

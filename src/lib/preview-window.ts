@@ -28,6 +28,12 @@ export type PreviewWindowOptions = {
     tray?: boolean
     /** When true, preview pages may call Notification.requestPermission / new Notification. */
     notificationApi?: boolean
+    /** When true, preview downloads save to the OS Downloads folder. */
+    fileDownload?: boolean
+    /** When true, preview shows an in-page download toast. */
+    downloadToast?: boolean
+    /** When true, preview shows a system notice after download. */
+    downloadNotify?: boolean
     /** Packed window options applied before the preview is created. */
     window?: WindowConfig
     /** Fired when this preview window is destroyed. */
@@ -75,6 +81,9 @@ export async function openPreviewWindow(
     const tauriApi = options.tauriApi === true
     const tray = options.tray === true
     const notificationApi = options.notificationApi === true
+    const fileDownload = options.fileDownload === true
+    const downloadToast = options.downloadToast === true
+    const downloadNotify = options.downloadNotify === true
 
     const iconPath = options.icon?.trim()
         ? await resolvePackIconPath(options.icon, options.appId).catch(
@@ -95,6 +104,9 @@ export async function openPreviewWindow(
         tauriApi,
         tray,
         notificationApi,
+        fileDownload,
+        downloadToast,
+        downloadNotify,
         window: options.window ?? null,
     })
 

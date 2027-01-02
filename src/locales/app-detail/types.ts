@@ -226,6 +226,9 @@ export type AppDetailStrings = {
     desktopFeatureBootAutoStart: string
     desktopFeatureTray: string
     desktopFeatureNotificationApi: string
+    desktopFeatureFileDownload: string
+    desktopFeatureDownloadToast: string
+    desktopFeatureDownloadNotify: string
     desktopWinDragDropEnabled: string
     desktopWinCenter: string
     desktopWinClosable: string
