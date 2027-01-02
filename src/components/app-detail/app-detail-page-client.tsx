@@ -892,6 +892,7 @@ export function AppDetailPageClient() {
     }>({ open: false, message: '' })
     const iconInputRef = useRef<HTMLInputElement>(null)
     const skipAutoSaveRef = useRef(true)
+    const previewOpeningRef = useRef(false)
     const hydratedFormIdRef = useRef<string | null>(null)
     const lastSavedSnapshotRef = useRef('')
     const savingRef = useRef(false)
@@ -1206,7 +1207,10 @@ export function AppDetailPageClient() {
     }, [htmlDir, isTauriDesktop, t.htmlPreviewFolderMissing, t.htmlPreviewNoHtml])
 
     function handleMobileClick() {
+        // Concurrent opens race on the shared `preview` window label.
+        if (previewOpeningRef.current) return
         if (!ensureRequiredConfig()) return
+        previewOpeningRef.current = true
         void (async () => {
             try {
                 const folder = htmlDir.trim()
@@ -1260,6 +1264,8 @@ export function AppDetailPageClient() {
                                 ? t.websiteUrlInvalid
                                 : code || t.websiteUrlInvalid
                 setDeleteAlert({ open: true, message })
+            } finally {
+                previewOpeningRef.current = false
             }
         })()
     }
